@@ -1,0 +1,177 @@
+{
+  "common": {
+    "appName": "SakhiCare",
+    "tagline": "AI-Based Offline Menstrual Health & Anemia Risk Monitoring",
+    "offline": "Offline",
+    "continue": "Continue",
+    "back": "Back",
+    "loading": "Loading",
+    "days": "days",
+    "today": "Today"
+  },
+  "splash": {
+    "loading": "Loading",
+    "tapHint": "Tap anywhere to continue"
+  },
+  "language": {
+    "title": "Choose your language",
+    "subtitle": "You can change this later in Settings.",
+    "options": {
+      "en": {
+        "title": "English",
+        "subtitle": "Default"
+      },
+      "hi": {
+        "title": "हिन्दी",
+        "subtitle": "Hindi interface"
+      },
+      "mr": {
+        "title": "मराठी",
+        "subtitle": "Marathi interface"
+      }
+    },
+    "savedNote": "Saved on this device for next launch",
+    "continue": "Continue"
+  },
+  "welcome": {
+    "title": "Welcome to SakhiCare",
+    "description": "Screen adolescent girls for anemia risk, track menstrual health and follow up, even without internet.",
+    "login": "Login",
+    "register": "Register",
+    "changeLanguage": "Language"
+  },
+  "login": {
+    "title": "Welcome back",
+    "subtitle": "Login to continue",
+    "emailLabel": "Email or mobile",
+    "emailPlaceholder": "name@school.in",
+    "passwordLabel": "Password",
+    "passwordPlaceholder": "••••••••",
+    "forgotPassword": "Forgot password?",
+    "forgotPasswordNotice": "Offline mode: Password reset requires an internet connection or assistance from your school administrator.",
+    "loginButton": "Login",
+    "newUserPrompt": "New to SakhiCare?",
+    "registerLink": "Register",
+    "offlineNote": "Works offline. Your last signed-in account can log in without internet.",
+    "validationEmpty": "Enter an email/mobile and password, or choose a demo role below to preview redirection.",
+    "quickRedirectLabel": "Quick demo redirect (no backend):",
+    "roles": {
+      "teacher": "Teacher",
+      "healthcare_worker": "Health Worker",
+      "student": "Student",
+      "admin": "Admin"
+    }
+  },
+  "roleSelection": {
+    "title": "Who are you?",
+    "subtitle": "Select a role to register",
+    "roles": {
+      "teacher": {
+        "title": "Teacher",
+        "description": "Register students and enter health data"
+      },
+      "healthcare_worker": {
+        "title": "Healthcare Worker",
+        "description": "Review risk results and follow-ups"
+      },
+      "student": {
+        "title": "Student",
+        "description": "Personal dashboard (if enabled)"
+      }
+    },
+    "adminNote": "Admin accounts are created by an administrator, not by public registration.",
+    "continue": "Continue"
+  },
+  "registration": {
+    "fillDemo": "Fill demo details",
+    "validationRequired": "Please complete all required fields to continue.",
+    "validationPasswordMismatch": "Password and Confirm password must match.",
+    "teacher": {
+      "title": "Teacher Registration",
+      "subtitle": "Step 1 of 2",
+      "fullNameLabel": "Full name",
+      "fullNamePlaceholder": "Priya Deshmukh",
+      "emailLabel": "Email",
+      "emailPlaceholder": "priya@school.in",
+      "mobileLabel": "Mobile number",
+      "mobilePlaceholder": "+91 98xxxxxx10",
+      "teacherIdLabel": "Teacher ID",
+      "teacherIdPlaceholder": "T-2041",
+      "schoolLabel": "School",
+      "schoolPlaceholder": "Z.P. High School",
+      "passwordLabel": "Password",
+      "passwordPlaceholder": "••••••••",
+      "submit": "Verify & Create account"
+    },
+    "healthcare": {
+      "title": "Healthcare Worker Registration",
+      "subtitle": "For PHC, ASHA & community health staff",
+      "fullNameLabel": "Full name",
+      "fullNamePlaceholder": "Dr. R. Kale",
+      "emailLabel": "Email",
+      "emailPlaceholder": "rkale@phc.gov.in",
+      "mobileLabel": "Mobile number",
+      "mobilePlaceholder": "+91 98xxxxxx22",
+      "workerIdLabel": "Healthcare Worker ID",
+      "workerIdPlaceholder": "HW-1084",
+      "organizationLabel": "PHC / Hospital / Organization",
+      "organizationPlaceholder": "PHC Karjat",
+      "passwordLabel": "Password",
+      "passwordPlaceholder": "••••••••",
+      "confirmPasswordLabel": "Confirm password",
+      "confirmPasswordPlaceholder": "••••••••",
+      "submit": "Create account"
+    },
+    "student": {
+      "title": "Student Registration",
+      "subtitle": "Shown only if self-registration is on",
+      "fullNameLabel": "Full name",
+      "fullNamePlaceholder": "Ananya Patil",
+      "studentIdLabel": "Student ID",
+      "studentIdPlaceholder": "1042",
+      "classSectionLabel": "Class & Section",
+      "classSectionPlaceholder": "8-B",
+      "schoolLabel": "School",
+      "schoolPlaceholder": "Z.P. High School",
+      "guardianLabel": "Guardian contact",
+      "guardianPlaceholder": "+91 98xxxxxx45",
+      "passwordLabel": "Password",
+      "passwordPlaceholder": "••••••••",
+      "submit": "Verify & Create account"
+    }
+  },
+  "preInfo": {
+    "step1": {
+      "title": "How long does your period usually last?",
+      "dontKnow": "Don't know - let the app adjust",
+      "dontKnowHelper": "The app will use 5 days as a default, and then adjust as you log cycles.",
+      "preMenarche": "Has not started yet (Pre-menarche)"
+    },
+    "step2": {
+      "title": "How many days does your cycle last on average?",
+      "subtitle": "This is the number of days from the start of one period to the start of the next.",
+      "dontKnow": "Don't know - let the app adjust",
+      "dontKnowHelper": "The app will use 28 days as a default, and then adjust as you log cycles."
+    },
+    "step3": {
+      "title": "When was the start of your last period?",
+      "subtitle": "This will help us to predict your next period.",
+      "dontRemember": "I don't remember"
+    },
+    "step4": {
+      "title": "You're all set!",
+      "subtitle": "The more cycles you log, the more accurate your predictions get.",
+      "startTracking": "Start tracking"
+    }
+  },
+  "stubs": {
+    "noBackendBadge": "Frontend Preview • No Backend Connected",
+    "registrationCompleteBanner": "Registration completed locally (no backend connected yet).",
+    "dashboardTitle": "{{role}} Dashboard",
+    "signedInAs": "Signed in locally as {{identifier}}",
+    "dashboardSubtitle": "Redirection succeeded. This placeholder represents the role home screen until backend & local SQLite are wired.",
+    "nextScreenHint": "Next screen in Screens (1).pdf: {{screen}}",
+    "switchRoleLabel": "Test another role redirection:",
+    "logout": "Log out to Welcome"
+  }
+}

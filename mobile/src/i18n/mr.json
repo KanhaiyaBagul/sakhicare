@@ -1,0 +1,177 @@
+{
+  "common": {
+    "appName": "SakhiCare",
+    "tagline": "एआय-आधारित ऑफलाइन मासिक पाळी आरोग्य आणि ॲनिमिया जोखीम तपासणी",
+    "offline": "ऑफलाइन",
+    "continue": "पुढे जा",
+    "back": "मागे",
+    "loading": "लोड होत आहे",
+    "days": "दिवस",
+    "today": "आज"
+  },
+  "splash": {
+    "loading": "लोड होत आहे",
+    "tapHint": "पुढे जाण्यासाठी कुठेही टॅप करा"
+  },
+  "language": {
+    "title": "तुमची भाषा निवडा",
+    "subtitle": "तुम्ही हे नंतर सेटिंग्जमध्ये बदलू शकता.",
+    "options": {
+      "en": {
+        "title": "English",
+        "subtitle": "डीफॉल्ट (English)"
+      },
+      "hi": {
+        "title": "हिन्दी",
+        "subtitle": "हिंदी इंटरफेस"
+      },
+      "mr": {
+        "title": "मराठी",
+        "subtitle": "मराठी इंटरफेस"
+      }
+    },
+    "savedNote": "पुढच्या वेळी सुरू करण्यासाठी या डिव्हाइसवर जतन केले",
+    "continue": "पुढे जा"
+  },
+  "welcome": {
+    "title": "SakhiCare मध्ये स्वागत आहे",
+    "description": "इंटरनेटशिवायही किशोरवयीन मुलींमध्ये ॲनिमियाच्या जोखमीची तपासणी करा, मासिक पाळीचे आरोग्य नोंदवा आणि पाठपुरावा करा.",
+    "login": "लॉगिन",
+    "register": "नोंदणी करा",
+    "changeLanguage": "भाषा"
+  },
+  "login": {
+    "title": "पुन्हा स्वागत आहे",
+    "subtitle": "पुढे जाण्यासाठी लॉगिन करा",
+    "emailLabel": "ईमेल किंवा मोबाईल",
+    "emailPlaceholder": "name@school.in",
+    "passwordLabel": "पासवर्ड",
+    "passwordPlaceholder": "••••••••",
+    "forgotPassword": "पासवर्ड विसरलात?",
+    "forgotPasswordNotice": "ऑफलाइन मोड: पासवर्ड रीसेट करण्यासाठी इंटरनेट कनेक्शन किंवा शाळा प्रशासकाची मदत आवश्यक आहे.",
+    "loginButton": "लॉगिन",
+    "newUserPrompt": "SakhiCare वर नवीन आहात?",
+    "registerLink": "नोंदणी करा",
+    "offlineNote": "ऑफलाइन कार्य करते. तुमचे शेवटचे साइन-इन केलेले खाते इंटरनेटशिवाय लॉगिन करू शकते.",
+    "validationEmpty": "ईमेल/मोबाईल आणि पासवर्ड टाका, किंवा रीडायरेक्शन पाहण्यासाठी खालील डेमो भूमिका निवडा.",
+    "quickRedirectLabel": "झटपट डेमो रीडायरेक्ट (बॅकएंडशिवाय):",
+    "roles": {
+      "teacher": "शिक्षक",
+      "healthcare_worker": "आरोग्य कर्मचारी",
+      "student": "विद्यार्थिनी",
+      "admin": "ॲडमिन"
+    }
+  },
+  "roleSelection": {
+    "title": "तुम्ही कोण आहात?",
+    "subtitle": "नोंदणी करण्यासाठी भूमिका निवडा",
+    "roles": {
+      "teacher": {
+        "title": "शिक्षक (Teacher)",
+        "description": "विद्यार्थिनींची नोंदणी करा आणि आरोग्य माहिती भरा"
+      },
+      "healthcare_worker": {
+        "title": "आरोग्य कर्मचारी",
+        "description": "जोखीम निकाल आणि पाठपुराव्याचा आढावा घ्या"
+      },
+      "student": {
+        "title": "विद्यार्थिनी (Student)",
+        "description": "वैयक्तिक डॅशबोर्ड (सक्षम असल्यास)"
+      }
+    },
+    "adminNote": "ॲडमिन खाती प्रशासकाद्वारे तयार केली जातात, सार्वजनिक नोंदणीद्वारे नाही.",
+    "continue": "पुढे जा"
+  },
+  "registration": {
+    "fillDemo": "डेमो माहिती भरा",
+    "validationRequired": "पुढे जाण्यासाठी कृपया सर्व आवश्यक माहिती भरा.",
+    "validationPasswordMismatch": "पासवर्ड आणि कन्फर्म पासवर्ड सारखे असणे आवश्यक आहे.",
+    "teacher": {
+      "title": "शिक्षक नोंदणी",
+      "subtitle": "पायरी 1 पैकी 2",
+      "fullNameLabel": "पूर्ण नाव",
+      "fullNamePlaceholder": "प्रिया देशमुख",
+      "emailLabel": "ईमेल",
+      "emailPlaceholder": "priya@school.in",
+      "mobileLabel": "मोबाईल नंबर",
+      "mobilePlaceholder": "+91 98xxxxxx10",
+      "teacherIdLabel": "शिक्षक आयडी",
+      "teacherIdPlaceholder": "T-2041",
+      "schoolLabel": "शाळा",
+      "schoolPlaceholder": "Z.P. High School",
+      "passwordLabel": "पासवर्ड",
+      "passwordPlaceholder": "••••••••",
+      "submit": "पडताळणी करा आणि खाते तयार करा"
+    },
+    "healthcare": {
+      "title": "आरोग्य कर्मचारी नोंदणी",
+      "subtitle": "PHC, आशा आणि आरोग्य कर्मचाऱ्यांसाठी",
+      "fullNameLabel": "पूर्ण नाव",
+      "fullNamePlaceholder": "डॉ. आर. काळे",
+      "emailLabel": "ईमेल",
+      "emailPlaceholder": "rkale@phc.gov.in",
+      "mobileLabel": "मोबाईल नंबर",
+      "mobilePlaceholder": "+91 98xxxxxx22",
+      "workerIdLabel": "आरोग्य कर्मचारी आयडी",
+      "workerIdPlaceholder": "HW-1084",
+      "organizationLabel": "PHC / रुग्णालय / संस्था",
+      "organizationPlaceholder": "PHC Karjat",
+      "passwordLabel": "पासवर्ड",
+      "passwordPlaceholder": "••••••••",
+      "confirmPasswordLabel": "पासवर्डची पुष्टी करा",
+      "confirmPasswordPlaceholder": "••••••••",
+      "submit": "खाते तयार करा"
+    },
+    "student": {
+      "title": "विद्यार्थिनी नोंदणी",
+      "subtitle": "स्वतः नोंदणी सुरू असल्यासच दिसते",
+      "fullNameLabel": "पूर्ण नाव",
+      "fullNamePlaceholder": "अनन्या पाटील",
+      "studentIdLabel": "विद्यार्थिनी आयडी",
+      "studentIdPlaceholder": "1042",
+      "classSectionLabel": "इयत्ता आणि तुकडी",
+      "classSectionPlaceholder": "8-B",
+      "schoolLabel": "शाळा",
+      "schoolPlaceholder": "Z.P. High School",
+      "guardianLabel": "पालक संपर्क",
+      "guardianPlaceholder": "+91 98xxxxxx45",
+      "passwordLabel": "पासवर्ड",
+      "passwordPlaceholder": "••••••••",
+      "submit": "पडताळणी करा आणि खाते तयार करा"
+    }
+  },
+  "preInfo": {
+    "step1": {
+      "title": "तुमची मासिक पाळी साधारणपणे किती दिवस चालते?",
+      "dontKnow": "माहित नाही - ॲपला समायोजित करू द्या",
+      "dontKnowHelper": "ॲप डीफॉल्ट म्हणून 5 दिवस वापरेल आणि तुम्ही सायकल नोंदवल्यावर समायोजित करेल.",
+      "preMenarche": "अद्याप सुरू झालेली नाही (Pre-menarche)"
+    },
+    "step2": {
+      "title": "तुमचे मासिक चक्र सरासरी किती दिवसांचे असते?",
+      "subtitle": "एका पाळीच्या सुरुवातीपासून पुढच्या पाळीच्या सुरुवातीपर्यंतचे हे दिवस आहेत.",
+      "dontKnow": "माहित नाही - ॲपला समायोजित करू द्या",
+      "dontKnowHelper": "ॲप डीफॉल्ट म्हणून 28 दिवस वापरेल आणि तुम्ही सायकल नोंदवल्यावर समायोजित करेल."
+    },
+    "step3": {
+      "title": "तुमच्या शेवटच्या पाळीची सुरुवात कधी झाली होती?",
+      "subtitle": "यामुळे आम्हाला तुमच्या पुढच्या पाळीचा अंदाज लावण्यास मदत होईल.",
+      "dontRemember": "मला आठवत नाही"
+    },
+    "step4": {
+      "title": "तुम्ही पूर्णपणे तयार आहात!",
+      "subtitle": "तुम्ही जितकी जास्त चक्रे नोंदवाल, तुमचे अंदाज तितके अधिक अचूक होतील.",
+      "startTracking": "ट्रॅकिंग सुरू करा"
+    }
+  },
+  "stubs": {
+    "noBackendBadge": "फ्रंटएंड प्रिव्ह्यू • बॅकएंड जोडलेला नाही",
+    "registrationCompleteBanner": "नोंदणी स्थानिक पातळीवर पूर्ण झाली (बॅकएंड अद्याप जोडलेला नाही).",
+    "dashboardTitle": "{{role}} डॅशबोर्ड",
+    "signedInAs": "स्थानिक लॉगिन: {{identifier}}",
+    "dashboardSubtitle": "रीडायरेक्शन यशस्वी झाले. बॅकएंड आणि SQLite जोडल्यावर येथे मुख्य डॅशबोर्ड दिसेल.",
+    "nextScreenHint": "Screens (1).pdf मधील पुढील स्क्रीन: {{screen}}",
+    "switchRoleLabel": "इतर भूमिका रीडायरेक्शन तपासा:",
+    "logout": "स्वागत स्क्रीनवर लॉगआउट करा"
+  }
+}

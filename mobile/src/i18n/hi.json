@@ -1,0 +1,177 @@
+{
+  "common": {
+    "appName": "SakhiCare",
+    "tagline": "एआई-आधारित ऑफ़लाइन मासिक धर्म स्वास्थ्य और एनीमिया जोखिम निगरानी",
+    "offline": "ऑफ़लाइन",
+    "continue": "जारी रखें",
+    "back": "पीछे",
+    "loading": "लोड हो रहा है",
+    "days": "दिन",
+    "today": "आज"
+  },
+  "splash": {
+    "loading": "लोड हो रहा है",
+    "tapHint": "आगे बढ़ने के लिए कहीं भी टैप करें"
+  },
+  "language": {
+    "title": "अपनी भाषा चुनें",
+    "subtitle": "आप इसे बाद में सेटिंग्स में बदल सकते हैं।",
+    "options": {
+      "en": {
+        "title": "English",
+        "subtitle": "डिफ़ॉल्ट (English)"
+      },
+      "hi": {
+        "title": "हिन्दी",
+        "subtitle": "हिन्दी इंटरफ़ेस"
+      },
+      "mr": {
+        "title": "मराठी",
+        "subtitle": "मराठी इंटरफ़ेस"
+      }
+    },
+    "savedNote": "अगली बार खोलने के लिए इस डिवाइस पर सहेजा गया",
+    "continue": "जारी रखें"
+  },
+  "welcome": {
+    "title": "SakhiCare में आपका स्वागत है",
+    "description": "बिना इंटरनेट के भी किशोरियों में एनीमिया जोखिम की जांच करें, मासिक धर्म स्वास्थ्य ट्रैक करें और फॉलो-अप करें।",
+    "login": "लॉगिन",
+    "register": "रजिस्टर करें",
+    "changeLanguage": "भाषा"
+  },
+  "login": {
+    "title": "वापसी पर स्वागत है",
+    "subtitle": "आगे बढ़ने के लिए लॉगिन करें",
+    "emailLabel": "ईमेल या मोबाइल",
+    "emailPlaceholder": "name@school.in",
+    "passwordLabel": "पासवर्ड",
+    "passwordPlaceholder": "••••••••",
+    "forgotPassword": "पासवर्ड भूल गए?",
+    "forgotPasswordNotice": "ऑफ़लाइन मोड: पासवर्ड रीसेट करने के लिए इंटरनेट कनेक्शन या स्कूल प्रशासक की सहायता आवश्यक है।",
+    "loginButton": "लॉगिन",
+    "newUserPrompt": "SakhiCare पर नए हैं?",
+    "registerLink": "रजिस्टर करें",
+    "offlineNote": "ऑफ़लाइन काम करता है। आपका अंतिम लॉगिन किया गया खाता बिना इंटरनेट के लॉगिन कर सकता है।",
+    "validationEmpty": "ईमेल/मोबाइल और पासवर्ड दर्ज करें, या रीडायरेक्शन देखने के लिए नीचे डेमो भूमिका चुनें।",
+    "quickRedirectLabel": "त्वरित डेमो रीडायरेक्ट (बिना बैकएंड):",
+    "roles": {
+      "teacher": "शिक्षक",
+      "healthcare_worker": "स्वास्थ्य कार्यकर्ता",
+      "student": "छात्रा",
+      "admin": "एडमिन"
+    }
+  },
+  "roleSelection": {
+    "title": "आप कौन हैं?",
+    "subtitle": "रजिस्टर करने के लिए भूमिका चुनें",
+    "roles": {
+      "teacher": {
+        "title": "शिक्षक (Teacher)",
+        "description": "छात्राओं को पंजीकृत करें और स्वास्थ्य डेटा दर्ज करें"
+      },
+      "healthcare_worker": {
+        "title": "स्वास्थ्य कार्यकर्ता",
+        "description": "जोखिम परिणाम और फॉलो-अप की समीक्षा करें"
+      },
+      "student": {
+        "title": "छात्रा (Student)",
+        "description": "व्यक्तिगत डैशबोर्ड (यदि सक्षम हो)"
+      }
+    },
+    "adminNote": "एडमिन खाते प्रशासक द्वारा बनाए जाते हैं, सार्वजनिक पंजीकरण द्वारा नहीं।",
+    "continue": "जारी रखें"
+  },
+  "registration": {
+    "fillDemo": "डेमो विवरण भरें",
+    "validationRequired": "आगे बढ़ने के लिए कृपया सभी आवश्यक फ़ील्ड भरें।",
+    "validationPasswordMismatch": "पासवर्ड और कन्फर्म पासवर्ड समान होने चाहिए।",
+    "teacher": {
+      "title": "शिक्षक पंजीकरण",
+      "subtitle": "चरण 1 / 2",
+      "fullNameLabel": "पूरा नाम",
+      "fullNamePlaceholder": "प्रिया देशमुख",
+      "emailLabel": "ईमेल",
+      "emailPlaceholder": "priya@school.in",
+      "mobileLabel": "मोबाइल नंबर",
+      "mobilePlaceholder": "+91 98xxxxxx10",
+      "teacherIdLabel": "शिक्षक आईडी",
+      "teacherIdPlaceholder": "T-2041",
+      "schoolLabel": "स्कूल",
+      "schoolPlaceholder": "Z.P. High School",
+      "passwordLabel": "पासवर्ड",
+      "passwordPlaceholder": "••••••••",
+      "submit": "सत्यापित करें और खाता बनाएं"
+    },
+    "healthcare": {
+      "title": "स्वास्थ्य कार्यकर्ता पंजीकरण",
+      "subtitle": "PHC, आशा और सामुदायिक स्वास्थ्य कर्मियों के लिए",
+      "fullNameLabel": "पूरा नाम",
+      "fullNamePlaceholder": "डॉ. आर. काले",
+      "emailLabel": "ईमेल",
+      "emailPlaceholder": "rkale@phc.gov.in",
+      "mobileLabel": "मोबाइल नंबर",
+      "mobilePlaceholder": "+91 98xxxxxx22",
+      "workerIdLabel": "स्वास्थ्य कार्यकर्ता आईडी",
+      "workerIdPlaceholder": "HW-1084",
+      "organizationLabel": "PHC / अस्पताल / संस्था",
+      "organizationPlaceholder": "PHC Karjat",
+      "passwordLabel": "पासवर्ड",
+      "passwordPlaceholder": "••••••••",
+      "confirmPasswordLabel": "पासवर्ड की पुष्टि करें",
+      "confirmPasswordPlaceholder": "••••••••",
+      "submit": "खाता बनाएं"
+    },
+    "student": {
+      "title": "छात्रा पंजीकरण",
+      "subtitle": "केवल स्व-पंजीकरण सक्षम होने पर दिखाई देता है",
+      "fullNameLabel": "पूरा नाम",
+      "fullNamePlaceholder": "अनन्या पाटिल",
+      "studentIdLabel": "छात्रा आईडी",
+      "studentIdPlaceholder": "1042",
+      "classSectionLabel": "कक्षा और सेक्शन",
+      "classSectionPlaceholder": "8-B",
+      "schoolLabel": "स्कूल",
+      "schoolPlaceholder": "Z.P. High School",
+      "guardianLabel": "अभिभावक संपर्क",
+      "guardianPlaceholder": "+91 98xxxxxx45",
+      "passwordLabel": "पासवर्ड",
+      "passwordPlaceholder": "••••••••",
+      "submit": "सत्यापित करें और खाता बनाएं"
+    }
+  },
+  "preInfo": {
+    "step1": {
+      "title": "आपका पीरियड आमतौर पर कितने दिन रहता है?",
+      "dontKnow": "पता नहीं - ऐप को समायोजित करने दें",
+      "dontKnowHelper": "ऐप डिफ़ॉल्ट रूप से 5 दिनों का उपयोग करेगा, और जैसे-जैसे आप साइकिल लॉग करेंगी, समायोजित होगा।",
+      "preMenarche": "अभी शुरू नहीं हुआ है (प्री-मेनार्च)"
+    },
+    "step2": {
+      "title": "आपका मासिक चक्र औसतन कितने दिनों का होता है?",
+      "subtitle": "यह एक पीरियड की शुरुआत से अगले पीरियड की शुरुआत तक के दिनों की संख्या है।",
+      "dontKnow": "पता नहीं - ऐप को समायोजित करने दें",
+      "dontKnowHelper": "ऐप डिफ़ॉल्ट रूप से 28 दिनों का उपयोग करेगा, और जैसे-जैसे आप साइकिल लॉग करेंगी, समायोजित होगा।"
+    },
+    "step3": {
+      "title": "आपके पिछले पीरियड की शुरुआत कब हुई थी?",
+      "subtitle": "इससे हमें आपके अगले पीरियड का अनुमान लगाने में मदद मिलेगी।",
+      "dontRemember": "मुझे याद नहीं है"
+    },
+    "step4": {
+      "title": "आप पूरी तरह तैयार हैं!",
+      "subtitle": "आप जितने अधिक साइकिल लॉग करेंगी, आपके अनुमान उतने ही सटीक होंगे।",
+      "startTracking": "ट्रैकिंग शुरू करें"
+    }
+  },
+  "stubs": {
+    "noBackendBadge": "फ्रंटएंड पूर्वावलोकन • बैकएंड जुड़ा नहीं है",
+    "registrationCompleteBanner": "पंजीकरण स्थानीय रूप से पूरा हुआ (बैकएंड अभी जुड़ा नहीं है)।",
+    "dashboardTitle": "{{role}} डैशबोर्ड",
+    "signedInAs": "स्थानीय रूप से लॉगिन: {{identifier}}",
+    "dashboardSubtitle": "रीडायरेक्शन सफल रहा। बैकएंड और SQLite जुड़ने तक यह रोल होम स्क्रीन प्लेसहोल्डर है।",
+    "nextScreenHint": "Screens (1).pdf में अगली स्क्रीन: {{screen}}",
+    "switchRoleLabel": "अन्य भूमिका रीडायरेक्शन जांचें:",
+    "logout": "स्वागत स्क्रीन पर लॉगआउट करें"
+  }
+}
