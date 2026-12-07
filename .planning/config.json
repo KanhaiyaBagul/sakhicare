@@ -1,0 +1,17 @@
+{
+  "project_name": "SakhiCare",
+  "mode": "mvp",
+  "workflow": {
+    "discuss_mode": "discuss",
+    "auto_commit": false,
+    "verify_after_phase": true
+  },
+  "stack": {
+    "frontend": "react-native-typescript",
+    "local_db": "sqlite",
+    "sync_backend": "firebase",
+    "ml_inference": "on-device",
+    "pdf_generation": "on-device"
+  },
+  "languages": ["en", "hi", "mr"]
+}
