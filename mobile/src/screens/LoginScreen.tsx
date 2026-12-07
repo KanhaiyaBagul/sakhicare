@@ -51,7 +51,19 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
   const redirectToRoleHome = (role: UserRole, idOverride?: string) => {
     const resolvedId = (idOverride ?? identifier).trim() || `${role}@school.in`;
     loginDemoUser(resolvedId, role);
-    navigation.navigate('RoleHomeStub', { role, identifier: resolvedId });
+    const routeMap: Record<
+      UserRole,
+      'TeacherTabs' | 'HealthcareTabs' | 'StudentTabs' | 'AdminTabs'
+    > = {
+      teacher: 'TeacherTabs',
+      healthcare_worker: 'HealthcareTabs',
+      student: 'StudentTabs',
+      admin: 'AdminTabs',
+    };
+    navigation.reset({
+      index: 0,
+      routes: [{ name: routeMap[role] }],
+    });
   };
 
   const handleLogin = () => {

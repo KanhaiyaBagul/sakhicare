@@ -61,10 +61,9 @@ export const HealthcareRegistrationScreen: React.FC<Props> = ({
     setError(null);
     const identifier = email.trim() || mobile.trim();
     loginDemoUser(identifier, 'healthcare_worker');
-    navigation.navigate('RoleHomeStub', {
-      role: 'healthcare_worker',
-      identifier,
-      fromRegistration: true,
+    navigation.reset({
+      index: 0,
+      routes: [{ name: 'HealthcareTabs' }],
     });
   };
 

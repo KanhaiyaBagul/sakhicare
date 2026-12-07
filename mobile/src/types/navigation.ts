@@ -1,6 +1,7 @@
 export type SupportedLanguage = 'en' | 'hi' | 'mr';
 export type UserRole = 'teacher' | 'healthcare_worker' | 'student' | 'admin';
 export type RegisterableRole = 'teacher' | 'healthcare_worker' | 'student';
+export type RiskLevel = 'Low' | 'Medium' | 'High';
 
 export type RootStackParamList = {
   Splash: undefined;
@@ -15,9 +16,32 @@ export type RootStackParamList = {
   StudentPreInfoCycleLength: undefined;
   StudentPreInfoLastPeriod: undefined;
   StudentPreInfoComplete: undefined;
-  RoleHomeStub: {
-    role: UserRole;
-    identifier?: string;
-    fromRegistration?: boolean;
-  };
+
+  // Role-based Bottom Tab Navigators
+  TeacherTabs: undefined;
+  StudentTabs: undefined;
+  HealthcareTabs: undefined;
+  AdminTabs: undefined;
+
+  // Teacher 4-step student intake wizard (Screens 11-14)
+  AddStudentInfo: undefined;
+  AddStudentMenstrual: undefined;
+  AddStudentHealth: undefined;
+  AddStudentNutrition: undefined;
+
+  // Shared detail & tool screens (Screens 10, 15-23, 25, 27-30)
+  ManageStudents: { initialRisk?: RiskLevel | 'All'; schoolFilter?: string } | undefined;
+  StudentHealthRecord: { studentId: string };
+  MenstrualTracking: undefined;
+  AIRiskAssessment: { studentId: string };
+  Recommendations: { studentId?: string; riskLevel?: RiskLevel } | undefined;
+  FollowUpManagement: undefined;
+  HealthReports: undefined;
+  KnowMoreAssistant: undefined;
+  SynchronizationStatus: undefined;
+  SettingsScreen: undefined;
+  MyRiskAssessment: undefined;
+  HighRiskStudents: undefined;
+  HealthAnalytics: undefined;
+  UserManagement: undefined;
 };

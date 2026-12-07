@@ -24,10 +24,9 @@ export const PreInfoCompleteScreen: React.FC<Props> = ({ navigation }) => {
   const handleStartTracking = () => {
     const identifier = studentDraft?.fullName || 'student@school.in';
     loginDemoUser(identifier, 'student');
-    navigation.navigate('RoleHomeStub', {
-      role: 'student',
-      identifier,
-      fromRegistration: true,
+    navigation.reset({
+      index: 0,
+      routes: [{ name: 'StudentTabs' }],
     });
   };
 

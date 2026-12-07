@@ -42,10 +42,9 @@ export const TeacherRegistrationScreen: React.FC<Props> = ({ navigation }) => {
     setError(null);
     const identifier = email.trim() || mobile.trim();
     loginDemoUser(identifier, 'teacher');
-    navigation.navigate('RoleHomeStub', {
-      role: 'teacher',
-      identifier,
-      fromRegistration: true,
+    navigation.reset({
+      index: 0,
+      routes: [{ name: 'TeacherTabs' }],
     });
   };
 

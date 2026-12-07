@@ -1,0 +1,309 @@
+import React from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import {
+  Activity,
+  BookOpen,
+  CalendarHeart,
+  ClipboardList,
+  FileHeart,
+  Plus,
+  RefreshCw,
+} from 'lucide-react-native';
+import type { RootStackParamList } from '../../types/navigation';
+import { colors, radii, spacing } from '../../theme/tokens';
+import { OfflineTopBar } from '../../components/OfflineTopBar';
+import { PrimaryButton } from '../../components/PrimaryButton';
+import { StatTile } from '../../components/StatTile';
+import { useClinicalStore } from '../../store/useClinicalStore';
+
+export const TeacherDashboardScreen: React.FC = () => {
+  const navigation =
+    useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const students = useClinicalStore((s) => s.students);
+  const followUps = useClinicalStore((s) => s.followUps);
+  const pendingSyncItems = useClinicalStore((s) => s.pendingSyncItems);
+  const lastSyncLabel = useClinicalStore((s) => s.lastSyncLabel);
+  const resetWizardDraft = useClinicalStore((s) => s.resetWizardDraft);
+
+  const extraStudents = Math.max(0, students.length - 9);
+  const totalStudents = 126 + extraStudents;
+  const screenedCount = 98 + extraStudents;
+  const lowCount = 59 + students.filter((s) => s.riskLevel === 'Low').length;
+  const medCount = 22 + students.filter((s) => s.riskLevel === 'Medium').length;
+  const highCount = 8 + students.filter((s) => s.riskLevel === 'High').length;
+  const pendingFollowUps =
+    5 + followUps.filter((f) => f.status !== 'Completed').length;
+
+  const firstHighRisk =
+    students.find((s) => s.riskLevel === 'High') ?? students[0];
+
+  const handleAddNewStudent = () => {
+    resetWizardDraft();
+    navigation.navigate('AddStudentInfo');
+  };
+
+  return (
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <View style={styles.berryHeader}>
+        <OfflineTopBar variant="berry" />
+        <View style={styles.profileRow}>
+          <View style={styles.profileText}>
+            <Text style={styles.greeting}>Good morning, Priya Deshmukh</Text>
+            <Text style={styles.subGreeting}>Class 8-B, 9-A | Teacher</Text>
+          </View>
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>PD</Text>
+          </View>
+        </View>
+      </View>
+
+      <ScrollView
+        style={styles.body}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.kpiGrid}>
+          <StatTile
+            value={totalStudents}
+            label="Total students"
+            onPress={() => navigation.navigate('ManageStudents')}
+          />
+          <StatTile value={screenedCount} label="Screened" tone="berry" />
+        </View>
+
+        <View style={styles.kpiGrid}>
+          <StatTile
+            value={lowCount}
+            label="Low risk"
+            tone="low"
+            onPress={() =>
+              navigation.navigate('ManageStudents', { initialRisk: 'Low' })
+            }
+          />
+          <StatTile
+            value={medCount}
+            label="Medium risk"
+            tone="medium"
+            onPress={() =>
+              navigation.navigate('ManageStudents', { initialRisk: 'Medium' })
+            }
+          />
+          <StatTile
+            value={highCount}
+            label="High risk"
+            tone="high"
+            onPress={() =>
+              navigation.navigate('ManageStudents', { initialRisk: 'High' })
+            }
+          />
+        </View>
+
+        <View style={styles.kpiGrid}>
+          <StatTile
+            value={pendingFollowUps}
+            label="Pending follow-ups"
+            tone="berry"
+            onPress={() => navigation.navigate('FollowUpManagement')}
+          />
+        </View>
+
+        <PrimaryButton
+          testID="teacher-add-student-btn"
+          label="+ Add new student"
+          onPress={handleAddNewStudent}
+        />
+
+        <Text style={styles.sectionTitle}>Quick access</Text>
+        <View style={styles.quickGrid}>
+          <Pressable
+            testID="quick-health-records"
+            style={styles.quickCard}
+            onPress={() => navigation.navigate('ManageStudents')}
+          >
+            <FileHeart size={20} color={colors.primary} />
+            <Text style={styles.quickLabel}>Health records</Text>
+          </Pressable>
+
+          <Pressable
+            testID="quick-risk-assessment"
+            style={styles.quickCard}
+            onPress={() =>
+              navigation.navigate('AIRiskAssessment', {
+                studentId: firstHighRisk.id,
+              })
+            }
+          >
+            <Activity size={20} color={colors.primary} />
+            <Text style={styles.quickLabel}>Risk assessment</Text>
+          </Pressable>
+
+          <Pressable
+            testID="quick-follow-ups"
+            style={styles.quickCard}
+            onPress={() => navigation.navigate('FollowUpManagement')}
+          >
+            <ClipboardList size={20} color={colors.primary} />
+            <Text style={styles.quickLabel}>Follow-ups</Text>
+          </Pressable>
+
+          <Pressable
+            testID="quick-know-more"
+            style={styles.quickCard}
+            onPress={() => navigation.navigate('KnowMoreAssistant')}
+          >
+            <BookOpen size={20} color={colors.primary} />
+            <Text style={styles.quickLabel}>Know More</Text>
+          </Pressable>
+        </View>
+
+        <Pressable
+          testID="teacher-menstrual-tracking-link"
+          style={styles.trackingBanner}
+          onPress={() => navigation.navigate('MenstrualTracking')}
+        >
+          <CalendarHeart size={20} color={colors.primaryDark} />
+          <View style={styles.flex}>
+            <Text style={styles.trackingTitle}>Menstrual Tracking</Text>
+            <Text style={styles.trackingSub}>
+              Class 8-B cycle regularity & recent entries
+            </Text>
+          </View>
+          <Plus size={16} color={colors.primaryDark} />
+        </Pressable>
+
+        <Pressable
+          testID="teacher-sync-status-link"
+          style={styles.syncRow}
+          onPress={() => navigation.navigate('SynchronizationStatus')}
+        >
+          <RefreshCw size={16} color={colors.primaryDark} />
+          <Text style={styles.syncText}>
+            Synced {lastSyncLabel} • {pendingSyncItems.length} waiting
+          </Text>
+        </Pressable>
+      </ScrollView>
+    </SafeAreaView>
+  );
+};
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: colors.primary,
+  },
+  berryHeader: {
+    backgroundColor: colors.primary,
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.lg,
+    borderBottomLeftRadius: radii.xl + 4,
+    borderBottomRightRadius: radii.xl + 4,
+  },
+  profileRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  profileText: {
+    flex: 1,
+    gap: 2,
+  },
+  greeting: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: colors.textOnPrimary,
+  },
+  subGreeting: {
+    fontSize: 13,
+    color: colors.textOnPrimaryMuted,
+  },
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: radii.pill,
+    backgroundColor: '#FFF0F6',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: colors.primaryDark,
+  },
+  body: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  scrollContent: {
+    padding: spacing.xl,
+    gap: spacing.md + 2,
+    paddingBottom: spacing.xxl,
+  },
+  kpiGrid: {
+    flexDirection: 'row',
+    gap: spacing.sm + 2,
+  },
+  sectionTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: colors.textPrimary,
+    marginTop: spacing.xs,
+  },
+  quickGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm + 2,
+  },
+  quickCard: {
+    width: '48%',
+    backgroundColor: colors.surface,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md + 2,
+    gap: spacing.sm,
+  },
+  quickLabel: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  trackingBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.surfaceTinted,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md + 2,
+  },
+  flex: {
+    flex: 1,
+  },
+  trackingTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.primaryDark,
+  },
+  trackingSub: {
+    fontSize: 12,
+    color: colors.textSecondary,
+  },
+  syncRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+  },
+  syncText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.primaryDark,
+  },
+});

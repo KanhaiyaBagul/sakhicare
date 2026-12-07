@@ -1,0 +1,172 @@
+import React from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import {
+  FileText,
+  RefreshCw,
+  School,
+  Settings,
+  Shield,
+  Users,
+} from 'lucide-react-native';
+import type { RootStackParamList } from '../../types/navigation';
+import { colors, radii, spacing } from '../../theme/tokens';
+import { OfflineTopBar } from '../../components/OfflineTopBar';
+import { StatTile } from '../../components/StatTile';
+import { useClinicalStore } from '../../store/useClinicalStore';
+
+export const AdminDashboardScreen: React.FC = () => {
+  const navigation =
+    useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const managedUsers = useClinicalStore((s) => s.managedUsers);
+  const pendingApprovals =
+    3 + managedUsers.filter((u) => u.status === 'Pending').length;
+
+  return (
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <View style={styles.berryHeader}>
+        <OfflineTopBar variant="berry" />
+        <Text style={styles.title}>Admin Dashboard</Text>
+        <Text style={styles.subtitle}>System overview</Text>
+      </View>
+
+      <ScrollView
+        style={styles.body}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.kpiRow}>
+          <StatTile value={42} label="Teachers" />
+          <StatTile value={11} label="Health workers" tone="berry" />
+        </View>
+
+        <View style={styles.kpiRow}>
+          <StatTile value={9} label="Schools" />
+          <StatTile
+            value={pendingApprovals}
+            label="Pending approvals"
+            tone="medium"
+            onPress={() => navigation.navigate('UserManagement')}
+          />
+        </View>
+
+        <Text style={styles.sectionTitle}>Modules</Text>
+        <View style={styles.modulesGrid}>
+          <Pressable
+            testID="admin-module-users"
+            style={styles.moduleCard}
+            onPress={() => navigation.navigate('UserManagement')}
+          >
+            <Users size={20} color={colors.primary} />
+            <Text style={styles.moduleLabel}>User management</Text>
+          </Pressable>
+
+          <Pressable
+            style={styles.moduleCard}
+            onPress={() => navigation.navigate('ManageStudents')}
+          >
+            <School size={20} color={colors.primary} />
+            <Text style={styles.moduleLabel}>Schools & classes</Text>
+          </Pressable>
+
+          <Pressable
+            style={styles.moduleCard}
+            onPress={() => navigation.navigate('UserManagement')}
+          >
+            <Shield size={20} color={colors.primary} />
+            <Text style={styles.moduleLabel}>Permissions</Text>
+          </Pressable>
+
+          <Pressable
+            style={styles.moduleCard}
+            onPress={() => navigation.navigate('HealthReports')}
+          >
+            <FileText size={20} color={colors.primary} />
+            <Text style={styles.moduleLabel}>Reports</Text>
+          </Pressable>
+
+          <Pressable
+            style={styles.moduleCard}
+            onPress={() => navigation.navigate('SettingsScreen')}
+          >
+            <Settings size={20} color={colors.primary} />
+            <Text style={styles.moduleLabel}>App settings</Text>
+          </Pressable>
+
+          <Pressable
+            style={styles.moduleCard}
+            onPress={() => navigation.navigate('SynchronizationStatus')}
+          >
+            <RefreshCw size={20} color={colors.primary} />
+            <Text style={styles.moduleLabel}>Sync monitor</Text>
+          </Pressable>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+};
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: colors.primary,
+  },
+  berryHeader: {
+    backgroundColor: colors.primary,
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xl,
+    borderBottomLeftRadius: radii.xl + 4,
+    borderBottomRightRadius: radii.xl + 4,
+    gap: 4,
+  },
+  title: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: colors.textOnPrimary,
+  },
+  subtitle: {
+    fontSize: 13,
+    color: colors.textOnPrimaryMuted,
+  },
+  body: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  scrollContent: {
+    padding: spacing.xl,
+    gap: spacing.md + 2,
+    paddingBottom: spacing.xxl,
+  },
+  kpiRow: {
+    flexDirection: 'row',
+    gap: spacing.sm + 2,
+  },
+  sectionTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: colors.textPrimary,
+    marginTop: spacing.xs,
+  },
+  modulesGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm + 2,
+  },
+  moduleCard: {
+    width: '48%',
+    backgroundColor: colors.surface,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md + 2,
+    gap: spacing.sm,
+  },
+  moduleLabel: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+});

@@ -1,0 +1,156 @@
+import React from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { ChevronRight } from 'lucide-react-native';
+import type { RootStackParamList } from '../../types/navigation';
+import { colors, radii, spacing } from '../../theme/tokens';
+import { OfflineTopBar } from '../../components/OfflineTopBar';
+import { StatTile } from '../../components/StatTile';
+import { PrimaryButton } from '../../components/PrimaryButton';
+import { useClinicalStore } from '../../store/useClinicalStore';
+
+export const HealthcareDashboardScreen: React.FC = () => {
+  const navigation =
+    useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const assignedSchools = useClinicalStore((s) => s.assignedSchools);
+  const followUps = useClinicalStore((s) => s.followUps);
+
+  const pendingCount =
+    5 + followUps.filter((f) => f.status !== 'Completed').length;
+
+  return (
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <View style={styles.berryHeader}>
+        <OfflineTopBar variant="berry" />
+        <Text style={styles.title}>Healthcare Dashboard</Text>
+        <Text style={styles.subtitle}>Sub-centre PHC Karjat | 4 schools</Text>
+      </View>
+
+      <ScrollView
+        style={styles.body}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.kpiRow}>
+          <StatTile
+            value={13}
+            label="High risk"
+            tone="high"
+            onPress={() => navigation.navigate('HighRiskStudents')}
+          />
+          <StatTile value={24} label="Medium risk" tone="medium" />
+        </View>
+
+        <View style={styles.kpiRow}>
+          <StatTile
+            value={pendingCount}
+            label="Follow-ups due"
+            tone="berry"
+            onPress={() => navigation.navigate('FollowUpManagement')}
+          />
+          <StatTile value={4} label="Schools assigned" />
+        </View>
+
+        <Text style={styles.sectionTitle}>Assigned schools</Text>
+        <View style={styles.schoolsList}>
+          {assignedSchools.map((school) => (
+            <Pressable
+              key={school.id}
+              style={styles.schoolCard}
+              onPress={() =>
+                navigation.navigate('ManageStudents', {
+                  schoolFilter: school.name,
+                })
+              }
+            >
+              <View style={styles.flex}>
+                <Text style={styles.schoolName}>{school.name}</Text>
+                <Text style={styles.schoolMeta}>
+                  {school.studentCount} students
+                </Text>
+              </View>
+              <ChevronRight size={18} color={colors.textSecondary} />
+            </Pressable>
+          ))}
+        </View>
+
+        <PrimaryButton
+          testID="hcw-review-high-risk-btn"
+          label="Review high-risk students"
+          onPress={() => navigation.navigate('HighRiskStudents')}
+        />
+      </ScrollView>
+    </SafeAreaView>
+  );
+};
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: colors.primary,
+  },
+  berryHeader: {
+    backgroundColor: colors.primary,
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xl,
+    borderBottomLeftRadius: radii.xl + 4,
+    borderBottomRightRadius: radii.xl + 4,
+    gap: 4,
+  },
+  title: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: colors.textOnPrimary,
+  },
+  subtitle: {
+    fontSize: 13,
+    color: colors.textOnPrimaryMuted,
+  },
+  body: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  scrollContent: {
+    padding: spacing.xl,
+    gap: spacing.md + 2,
+    paddingBottom: spacing.xxl,
+  },
+  kpiRow: {
+    flexDirection: 'row',
+    gap: spacing.sm + 2,
+  },
+  sectionTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: colors.textPrimary,
+    marginTop: spacing.xs,
+  },
+  schoolsList: {
+    gap: spacing.sm + 2,
+  },
+  schoolCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md + 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  flex: {
+    flex: 1,
+    gap: 2,
+  },
+  schoolName: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  schoolMeta: {
+    fontSize: 12,
+    color: colors.textSecondary,
+  },
+});
