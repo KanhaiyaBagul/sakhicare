@@ -20,9 +20,11 @@ export const PreInfoCompleteScreen: React.FC<Props> = ({ navigation }) => {
   const { t } = useTranslation();
   const loginDemoUser = useAppStore((s) => s.loginDemoUser);
   const studentDraft = usePreInfoStore((s) => s.studentDraft);
+  const commitToSqlite = usePreInfoStore((s) => s.commitToSqlite);
 
-  const handleStartTracking = () => {
+  const handleStartTracking = async () => {
     const identifier = studentDraft?.fullName || 'student@school.in';
+    await commitToSqlite(studentDraft?.studentId || identifier);
     loginDemoUser(identifier, 'student');
     navigation.reset({
       index: 0,
@@ -49,7 +51,7 @@ export const PreInfoCompleteScreen: React.FC<Props> = ({ navigation }) => {
         <PrimaryButton
           testID="p4-start-tracking-btn"
           label={t('preInfo.step4.startTracking')}
-          onPress={handleStartTracking}
+          onPress={() => void handleStartTracking()}
         />
       </View>
     </SafeAreaView>

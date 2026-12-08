@@ -1,4 +1,8 @@
 import { create } from 'zustand';
+import { initDatabase } from '../db/database';
+import { menstrualRepo } from '../db/repositories/menstrualRepo';
+import { settingsRepo } from '../db/repositories/settingsRepo';
+import { generateUuidV4, type MenstrualBaselineRow } from '../db/types';
 
 export interface StudentRegistrationDraft {
   fullName: string;
@@ -17,6 +21,7 @@ interface PreInfoState {
   cycleLengthIsDefault: boolean;
   lmpDate: string | null; // ISO YYYY-MM-DD or null
   lmpUnknown: boolean;
+  lastSavedBaselineId: string | null;
 
   setStudentDraft: (draft: StudentRegistrationDraft) => void;
   setPeriodDuration: (days: number) => void;
@@ -26,6 +31,10 @@ interface PreInfoState {
   selectCycleLengthDefault: () => void;
   setLmpDate: (isoDate: string) => void;
   selectLmpUnknown: () => void;
+  isLastPeriodValid: () => boolean;
+  commitToSqlite: (
+    studentIdOverride?: string,
+  ) => Promise<MenstrualBaselineRow | null>;
   resetPreInfo: () => void;
 }
 
@@ -37,7 +46,7 @@ export const CYCLE_LENGTH_MIN = 15;
 export const CYCLE_LENGTH_MAX = 60;
 export const CYCLE_LENGTH_DEFAULT = 28;
 
-export const usePreInfoStore = create<PreInfoState>((set) => ({
+export const usePreInfoStore = create<PreInfoState>((set, get) => ({
   studentDraft: null,
   periodDurationDays: PERIOD_DURATION_DEFAULT,
   periodDurationIsDefault: false,
@@ -46,6 +55,7 @@ export const usePreInfoStore = create<PreInfoState>((set) => ({
   cycleLengthIsDefault: false,
   lmpDate: null,
   lmpUnknown: false,
+  lastSavedBaselineId: null,
 
   setStudentDraft: (draft) => set({ studentDraft: draft }),
 
@@ -100,6 +110,38 @@ export const usePreInfoStore = create<PreInfoState>((set) => ({
       lmpUnknown: true,
     }),
 
+  isLastPeriodValid: () => {
+    const state = get();
+    return Boolean(state.lmpDate) || state.lmpUnknown;
+  },
+
+  commitToSqlite: async (studentIdOverride) => {
+    const state = get();
+    const resolvedStudentId =
+      studentIdOverride ??
+      state.studentDraft?.studentId ??
+      generateUuidV4();
+
+    try {
+      await initDatabase();
+      const saved = await menstrualRepo.saveBaseline({
+        studentId: resolvedStudentId,
+        menarcheStarted: state.menarcheStarted,
+        periodDurationDays: state.periodDurationDays,
+        periodDurationIsDefault: state.periodDurationIsDefault,
+        cycleLengthDays: state.cycleLengthDays,
+        cycleLengthIsDefault: state.cycleLengthIsDefault,
+        lmpDate: state.lmpDate,
+        lmpUnknown: state.lmpUnknown,
+      });
+      await settingsRepo.setOnboardingCompleted(true);
+      set({ lastSavedBaselineId: saved.id });
+      return saved;
+    } catch {
+      return null;
+    }
+  },
+
   resetPreInfo: () =>
     set({
       studentDraft: null,
@@ -110,5 +152,6 @@ export const usePreInfoStore = create<PreInfoState>((set) => ({
       cycleLengthIsDefault: false,
       lmpDate: null,
       lmpUnknown: false,
+      lastSavedBaselineId: null,
     }),
 }));

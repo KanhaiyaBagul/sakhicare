@@ -42,6 +42,7 @@ export const ManageStudentsScreen: React.FC = () => {
       if (!q) return true;
       return (
         s.name.toLowerCase().includes(q) ||
+        s.externalId.toLowerCase().includes(q) ||
         s.id.toLowerCase().includes(q) ||
         s.classSection.toLowerCase().includes(q)
       );
@@ -113,7 +114,7 @@ export const ManageStudentsScreen: React.FC = () => {
               <View style={styles.infoCol}>
                 <Text style={styles.studentName}>{item.name}</Text>
                 <Text style={styles.studentMeta}>
-                  ID {item.id} | {item.classSection}
+                  ID {item.externalId} | {item.classSection}
                 </Text>
               </View>
               <RiskBadge level={item.riskLevel} />

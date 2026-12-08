@@ -32,7 +32,7 @@ export const StudentHealthRecordScreen: React.FC<Props> = ({
   return (
     <BerryHeaderLayout
       title="Health Record"
-      subtitle={`${student.name} | ID ${student.id}`}
+      subtitle={`${student.name} | ID ${student.externalId}`}
       onBack={() => navigation.goBack()}
       footer={
         <View style={styles.footerActions}>

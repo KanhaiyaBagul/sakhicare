@@ -15,6 +15,7 @@ import type { RootStackParamList } from '../types/navigation';
 import { colors, radii, spacing } from '../theme/tokens';
 import { SakhiLogo } from '../components/SakhiLogo';
 import { useAppStore } from '../store/useAppStore';
+import { useClinicalStore } from '../store/useClinicalStore';
 import i18n from '../i18n';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Splash'>;
@@ -24,6 +25,7 @@ const SPLASH_DURATION_MS = 1800;
 export const SplashScreen: React.FC<Props> = ({ navigation }) => {
   const { t } = useTranslation();
   const hydrateLanguage = useAppStore((s) => s.hydrateLanguage);
+  const hydrateFromDb = useClinicalStore((s) => s.hydrateFromDb);
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const hasNavigated = useRef(false);
 
@@ -45,6 +47,7 @@ export const SplashScreen: React.FC<Props> = ({ navigation }) => {
 
     const bootstrap = async () => {
       const savedLang = await hydrateLanguage();
+      void hydrateFromDb();
       if (active && i18n.language !== savedLang) {
         await i18n.changeLanguage(savedLang);
       }

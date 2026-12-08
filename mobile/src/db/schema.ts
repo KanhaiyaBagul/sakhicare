@@ -1,0 +1,148 @@
+import type { SQLiteAdapter } from './types';
+
+export const LATEST_SCHEMA_VERSION = 1;
+
+const SCHEMA_V1_SQL = `
+CREATE TABLE IF NOT EXISTS app_settings (
+  key TEXT PRIMARY KEY NOT NULL,
+  value TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS user_session (
+  id TEXT PRIMARY KEY NOT NULL,
+  uid TEXT NOT NULL,
+  identifier TEXT NOT NULL,
+  role TEXT NOT NULL,
+  school_id TEXT,
+  status TEXT NOT NULL,
+  offline_pin_hash TEXT,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS students (
+  id TEXT PRIMARY KEY NOT NULL,
+  external_id TEXT,
+  full_name TEXT NOT NULL,
+  age INTEGER NOT NULL,
+  class_section TEXT NOT NULL,
+  school_name TEXT NOT NULL,
+  guardian_contact TEXT,
+  created_by TEXT,
+  updated_at TEXT NOT NULL,
+  sync_status TEXT NOT NULL DEFAULT 'pending'
+);
+
+CREATE TABLE IF NOT EXISTS menstrual_baselines (
+  id TEXT PRIMARY KEY NOT NULL,
+  student_id TEXT NOT NULL,
+  menarche_started INTEGER NOT NULL,
+  period_duration_days INTEGER,
+  period_duration_is_default INTEGER NOT NULL DEFAULT 0,
+  cycle_length_days INTEGER,
+  cycle_length_is_default INTEGER NOT NULL DEFAULT 0,
+  lmp_date TEXT,
+  lmp_unknown INTEGER NOT NULL DEFAULT 0,
+  flow TEXT,
+  irregular_periods INTEGER NOT NULL DEFAULT 0,
+  menstrual_symptoms_json TEXT,
+  updated_at TEXT NOT NULL,
+  sync_status TEXT NOT NULL DEFAULT 'pending'
+);
+
+CREATE TABLE IF NOT EXISTS screenings (
+  id TEXT PRIMARY KEY NOT NULL,
+  student_id TEXT NOT NULL,
+  reported_symptoms_json TEXT NOT NULL,
+  medical_history TEXT,
+  hemoglobin REAL,
+  dietary_habit TEXT NOT NULL,
+  iron_intake TEXT NOT NULL,
+  nutritional_patterns TEXT,
+  lifestyle_notes TEXT,
+  risk_level TEXT NOT NULL,
+  contributing_factors_json TEXT NOT NULL,
+  screened_on TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  sync_status TEXT NOT NULL DEFAULT 'pending'
+);
+
+CREATE TABLE IF NOT EXISTS followups (
+  id TEXT PRIMARY KEY NOT NULL,
+  student_id TEXT NOT NULL,
+  student_name TEXT NOT NULL,
+  risk_level TEXT NOT NULL,
+  action TEXT NOT NULL,
+  due_date TEXT NOT NULL,
+  status TEXT NOT NULL,
+  notes_json TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  sync_status TEXT NOT NULL DEFAULT 'pending'
+);
+
+CREATE TABLE IF NOT EXISTS sync_outbox (
+  id TEXT PRIMARY KEY NOT NULL,
+  entity_type TEXT NOT NULL,
+  entity_id TEXT NOT NULL,
+  operation TEXT NOT NULL,
+  payload_json TEXT NOT NULL,
+  sync_status TEXT NOT NULL DEFAULT 'pending',
+  attempts INTEGER NOT NULL DEFAULT 0,
+  last_error TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+  id TEXT PRIMARY KEY NOT NULL,
+  actor_id TEXT,
+  action TEXT NOT NULL,
+  entity_type TEXT NOT NULL,
+  entity_id TEXT NOT NULL,
+  details_json TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS health_reports (
+  id TEXT PRIMARY KEY NOT NULL,
+  title TEXT NOT NULL,
+  subtitle TEXT NOT NULL,
+  student_id TEXT,
+  risk_level TEXT,
+  created_at TEXT NOT NULL,
+  summary_text TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  sync_status TEXT NOT NULL DEFAULT 'pending'
+);
+
+CREATE TABLE IF NOT EXISTS managed_users (
+  id TEXT PRIMARY KEY NOT NULL,
+  name TEXT NOT NULL,
+  role TEXT NOT NULL,
+  assignment TEXT NOT NULL,
+  status TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  sync_status TEXT NOT NULL DEFAULT 'synced'
+);
+
+CREATE INDEX IF NOT EXISTS idx_menstrual_student ON menstrual_baselines(student_id);
+CREATE INDEX IF NOT EXISTS idx_screenings_student ON screenings(student_id);
+CREATE INDEX IF NOT EXISTS idx_followups_status ON followups(status);
+CREATE INDEX IF NOT EXISTS idx_outbox_status ON sync_outbox(sync_status);
+`;
+
+export async function runMigrations(db: SQLiteAdapter): Promise<number> {
+  const row = await db.getFirstAsync<{ user_version: number }>(
+    'PRAGMA user_version;',
+  );
+  const currentVersion = row?.user_version ?? 0;
+
+  if (currentVersion < 1) {
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(SCHEMA_V1_SQL);
+      await db.execAsync(`PRAGMA user_version = ${LATEST_SCHEMA_VERSION};`);
+    });
+  }
+
+  return LATEST_SCHEMA_VERSION;
+}

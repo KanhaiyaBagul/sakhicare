@@ -22,7 +22,7 @@ export const AIRiskAssessmentScreen: React.FC<Props> = ({
   return (
     <BerryHeaderLayout
       title="Anemia Risk Assessment"
-      subtitle={`${student.name} | ID ${student.id}`}
+      subtitle={`${student.name} | ID ${student.externalId}`}
       onBack={() => navigation.goBack()}
       footer={
         <PrimaryButton

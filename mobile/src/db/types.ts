@@ -1,0 +1,83 @@
+import uuid from 'react-native-uuid';
+
+export type SyncStatus = 'pending' | 'synced' | 'error';
+
+export function generateUuidV4(): string {
+  return String(uuid.v4());
+}
+
+export function nowIsoUtc(): string {
+  return new Date().toISOString();
+}
+
+export interface SQLiteRunResultLike {
+  changes: number;
+  lastInsertRowId: number;
+}
+
+/**
+ * Minimal async SQLite interface matching Expo's SQLiteDatabase and testable
+ * against an in-memory SQLite adapter in Jest.
+ */
+export interface SQLiteAdapter {
+  execAsync(source: string): Promise<void>;
+  runAsync(
+    source: string,
+    ...params: unknown[]
+  ): Promise<SQLiteRunResultLike>;
+  getFirstAsync<T>(source: string, ...params: unknown[]): Promise<T | null>;
+  getAllAsync<T>(source: string, ...params: unknown[]): Promise<T[]>;
+  withTransactionAsync(task: () => Promise<void>): Promise<void>;
+  closeAsync(): Promise<void>;
+}
+
+export interface UserSessionRow {
+  id: string;
+  uid: string;
+  identifier: string;
+  role: string;
+  school_id: string | null;
+  status: string;
+  offline_pin_hash: string | null;
+  updated_at: string;
+}
+
+export interface MenstrualBaselineRow {
+  id: string;
+  student_id: string;
+  menarche_started: number; // 0 | 1
+  period_duration_days: number | null;
+  period_duration_is_default: number; // 0 | 1
+  cycle_length_days: number | null;
+  cycle_length_is_default: number; // 0 | 1
+  lmp_date: string | null;
+  lmp_unknown: number; // 0 | 1
+  flow: string | null;
+  irregular_periods: number; // 0 | 1
+  menstrual_symptoms_json: string | null;
+  updated_at: string;
+  sync_status: SyncStatus;
+}
+
+export interface SyncOutboxRow {
+  id: string;
+  entity_type: string;
+  entity_id: string;
+  operation: 'upsert' | 'insert' | 'update';
+  payload_json: string;
+  sync_status: SyncStatus;
+  attempts: number;
+  last_error: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AuditLogRow {
+  id: string;
+  actor_id: string | null;
+  action: string;
+  entity_type: string;
+  entity_id: string;
+  details_json: string | null;
+  created_at: string;
+}

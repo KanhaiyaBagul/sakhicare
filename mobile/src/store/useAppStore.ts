@@ -1,17 +1,25 @@
 import { create } from 'zustand';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { RegisterableRole, SupportedLanguage, UserRole } from '../types/navigation';
-
-const LANGUAGE_STORAGE_KEY = 'sakhicare.language';
+import type {
+  RegisterableRole,
+  SupportedLanguage,
+  UserRole,
+} from '../types/navigation';
+import { initDatabase } from '../db/database';
+import { settingsRepo } from '../db/repositories/settingsRepo';
+import { sessionRepo } from '../db/repositories/sessionRepo';
+import { generateUuidV4 } from '../db/types';
 
 interface AppState {
   language: SupportedLanguage;
   languageHydrated: boolean;
+  dbReady: boolean;
   isOffline: boolean;
   selectedRegisterRole: RegisterableRole;
   activeUser: {
+    uid: string;
     identifier: string;
     role: UserRole;
+    status: string;
   } | null;
 
   hydrateLanguage: () => Promise<SupportedLanguage>;
@@ -24,42 +32,79 @@ interface AppState {
 export const useAppStore = create<AppState>((set) => ({
   language: 'en',
   languageHydrated: false,
+  dbReady: false,
   isOffline: true,
   selectedRegisterRole: 'teacher',
   activeUser: null,
 
   hydrateLanguage: async () => {
     try {
-      const saved = await AsyncStorage.getItem(LANGUAGE_STORAGE_KEY);
-      if (saved === 'en' || saved === 'hi' || saved === 'mr') {
-        set({ language: saved, languageHydrated: true });
-        return saved;
-      }
+      await initDatabase();
+      const [savedLang, savedSession] = await Promise.all([
+        settingsRepo.getLanguageCode(),
+        sessionRepo.getActiveSession(),
+      ]);
+
+      const resolvedLang: SupportedLanguage = savedLang ?? 'en';
+      set({
+        language: resolvedLang,
+        languageHydrated: true,
+        dbReady: true,
+        activeUser: savedSession
+          ? {
+              uid: savedSession.uid,
+              identifier: savedSession.identifier,
+              role: savedSession.role as UserRole,
+              status: savedSession.status,
+            }
+          : null,
+      });
+      return resolvedLang;
     } catch {
-      // Fallback safely to default 'en' if storage is unavailable
+      set({ languageHydrated: true });
+      return 'en';
     }
-    set({ languageHydrated: true });
-    return 'en';
   },
 
   setLanguage: async (lang) => {
     set({ language: lang });
     try {
-      await AsyncStorage.setItem(LANGUAGE_STORAGE_KEY, lang);
+      await initDatabase();
+      await settingsRepo.setLanguageCode(lang);
     } catch {
-      // Non-fatal in preview/test environments
+      // Non-fatal in test/preview environments without native SQLite
     }
   },
 
   setSelectedRegisterRole: (role) => set({ selectedRegisterRole: role }),
 
-  loginDemoUser: (identifier, role) =>
+  loginDemoUser: (identifier, role) => {
+    const cleanId = identifier.trim() || 'name@school.in';
+    const uid = generateUuidV4();
     set({
       activeUser: {
-        identifier: identifier.trim() || 'name@school.in',
+        uid,
+        identifier: cleanId,
         role,
+        status: 'active',
       },
-    }),
+    });
+    void initDatabase()
+      .then(() =>
+        sessionRepo.saveSession({
+          uid,
+          identifier: cleanId,
+          role,
+          status: 'active',
+        }),
+      )
+      .catch(() => undefined);
+  },
 
-  logoutDemoUser: () => set({ activeUser: null }),
+  logoutDemoUser: () => {
+    set({ activeUser: null });
+    void initDatabase()
+      .then(() => sessionRepo.clearSession())
+      .catch(() => undefined);
+  },
 }));

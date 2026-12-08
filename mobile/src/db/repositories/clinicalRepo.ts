@@ -1,0 +1,697 @@
+import type { RiskLevel } from '../../types/navigation';
+import { getDatabase } from '../database';
+import {
+  INITIAL_FOLLOWUPS,
+  INITIAL_REPORTS,
+  INITIAL_STUDENTS,
+  INITIAL_USERS,
+  type AccountStatus,
+  type DietaryHabit,
+  type FollowUpItem,
+  type FollowUpStatus,
+  type HealthReportItem,
+  type IronIntake,
+  type ManagedUser,
+  type MenstrualFlow,
+  type StudentRecord,
+  type SyncPendingItem,
+} from '../seedData';
+import { generateUuidV4, nowIsoUtc, type SQLiteAdapter } from '../types';
+import { enqueueSyncAndAudit } from './outboxHelper';
+import { settingsRepo } from './settingsRepo';
+
+export interface ClinicalSnapshot {
+  students: StudentRecord[];
+  followUps: FollowUpItem[];
+  reports: HealthReportItem[];
+  managedUsers: ManagedUser[];
+  pendingSyncItems: SyncPendingItem[];
+  syncedCount: number;
+  lastSyncLabel: string;
+}
+
+interface RawJoinedStudentRow {
+  id: string;
+  external_id: string | null;
+  full_name: string;
+  age: number;
+  class_section: string;
+  school_name: string;
+  guardian_contact: string | null;
+  lmp_date: string | null;
+  cycle_length_days: number | null;
+  period_duration_days: number | null;
+  flow: string | null;
+  irregular_periods: number | null;
+  menstrual_symptoms_json: string | null;
+  reported_symptoms_json: string | null;
+  medical_history: string | null;
+  hemoglobin: number | null;
+  dietary_habit: string | null;
+  iron_intake: string | null;
+  nutritional_patterns: string | null;
+  lifestyle_notes: string | null;
+  risk_level: string | null;
+  contributing_factors_json: string | null;
+  screened_on: string | null;
+}
+
+function safeParseArray(json: string | null): string[] {
+  if (!json) return [];
+  try {
+    const parsed = JSON.parse(json);
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+export const clinicalRepo = {
+  /**
+   * Seeds initial demo records into SQLite once when the students table is empty.
+   */
+  async seedIfEmpty(dbOverride?: SQLiteAdapter): Promise<void> {
+    const db = dbOverride ?? (await getDatabase());
+    const countRow = await db.getFirstAsync<{ count: number }>(
+      'SELECT COUNT(*) as count FROM students',
+    );
+    if ((countRow?.count ?? 0) > 0) {
+      return;
+    }
+
+    const timestamp = nowIsoUtc();
+
+    await db.withTransactionAsync(async () => {
+      for (const s of INITIAL_STUDENTS) {
+        await db.runAsync(
+          `INSERT INTO students (
+            id, external_id, full_name, age, class_section, school_name, guardian_contact, created_by, updated_at, sync_status
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'synced')`,
+          s.id,
+          s.externalId,
+          s.name,
+          s.age,
+          s.classSection,
+          s.school,
+          s.guardianContact,
+          'seed',
+          timestamp,
+        );
+
+        await db.runAsync(
+          `INSERT INTO menstrual_baselines (
+            id, student_id, menarche_started, period_duration_days, period_duration_is_default,
+            cycle_length_days, cycle_length_is_default, lmp_date, lmp_unknown,
+            flow, irregular_periods, menstrual_symptoms_json, updated_at, sync_status
+          ) VALUES (?, ?, 1, ?, 0, ?, 0, ?, 0, ?, ?, ?, ?, 'synced')`,
+          generateUuidV4(),
+          s.id,
+          s.periodDurationDays,
+          s.cycleLengthDays,
+          s.lastPeriodDate,
+          s.flow,
+          s.irregularPeriods ? 1 : 0,
+          JSON.stringify(s.menstrualSymptoms),
+          timestamp,
+        );
+
+        await db.runAsync(
+          `INSERT INTO screenings (
+            id, student_id, reported_symptoms_json, medical_history, hemoglobin,
+            dietary_habit, iron_intake, nutritional_patterns, lifestyle_notes,
+            risk_level, contributing_factors_json, screened_on, updated_at, sync_status
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'synced')`,
+          generateUuidV4(),
+          s.id,
+          JSON.stringify(s.reportedSymptoms),
+          s.medicalHistory,
+          s.hemoglobin,
+          s.dietaryHabit,
+          s.ironIntake,
+          s.nutritionalPatterns,
+          s.lifestyleNotes,
+          s.riskLevel,
+          JSON.stringify(s.contributingFactors),
+          s.screenedOn,
+          timestamp,
+        );
+      }
+
+      for (const fu of INITIAL_FOLLOWUPS) {
+        await db.runAsync(
+          `INSERT INTO followups (
+            id, student_id, student_name, risk_level, action, due_date, status, notes_json, updated_at, sync_status
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'synced')`,
+          fu.id,
+          fu.studentId,
+          fu.studentName,
+          fu.riskLevel,
+          fu.action,
+          fu.dueDate,
+          fu.status,
+          JSON.stringify(fu.notes),
+          timestamp,
+        );
+      }
+
+      for (const rep of INITIAL_REPORTS) {
+        await db.runAsync(
+          `INSERT INTO health_reports (
+            id, title, subtitle, student_id, risk_level, created_at, summary_text, updated_at, sync_status
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'synced')`,
+          rep.id,
+          rep.title,
+          rep.subtitle,
+          rep.studentId ?? null,
+          rep.riskLevel ?? null,
+          rep.createdAt,
+          rep.summaryText,
+          timestamp,
+        );
+      }
+
+      for (const u of INITIAL_USERS) {
+        await db.runAsync(
+          `INSERT INTO managed_users (
+            id, name, role, assignment, status, updated_at, sync_status
+          ) VALUES (?, ?, ?, ?, ?, ?, 'synced')`,
+          u.id,
+          u.name,
+          u.role,
+          u.assignment,
+          u.status,
+          timestamp,
+        );
+      }
+
+      // Seed initial pending outbox items matching the offline-first queue preview
+      const initialOutbox = [
+        {
+          entityType: 'students',
+          entityId: INITIAL_STUDENTS[5].id,
+          label: 'New student: Isha Pawar',
+        },
+        {
+          entityType: 'screenings',
+          entityId: INITIAL_STUDENTS[0].id,
+          label: 'Health record: A. Patil',
+        },
+        {
+          entityType: 'followups',
+          entityId: INITIAL_FOLLOWUPS[2].id,
+          label: 'Follow-up note: S. Jadhav',
+        },
+      ];
+
+      for (const item of initialOutbox) {
+        await db.runAsync(
+          `INSERT INTO sync_outbox (
+            id, entity_type, entity_id, operation, payload_json, sync_status, attempts, last_error, created_at, updated_at
+          ) VALUES (?, ?, ?, 'upsert', ?, 'pending', 0, NULL, ?, ?)`,
+          generateUuidV4(),
+          item.entityType,
+          item.entityId,
+          JSON.stringify({ summary: item.label }),
+          timestamp,
+          timestamp,
+        );
+      }
+    });
+  },
+
+  async loadClinicalSnapshot(
+    dbOverride?: SQLiteAdapter,
+  ): Promise<ClinicalSnapshot> {
+    const db = dbOverride ?? (await getDatabase());
+    await clinicalRepo.seedIfEmpty(db);
+
+    const joinedStudents = await db.getAllAsync<RawJoinedStudentRow>(
+      `SELECT
+        st.id,
+        st.external_id,
+        st.full_name,
+        st.age,
+        st.class_section,
+        st.school_name,
+        st.guardian_contact,
+        mb.lmp_date,
+        mb.cycle_length_days,
+        mb.period_duration_days,
+        mb.flow,
+        mb.irregular_periods,
+        mb.menstrual_symptoms_json,
+        sc.reported_symptoms_json,
+        sc.medical_history,
+        sc.hemoglobin,
+        sc.dietary_habit,
+        sc.iron_intake,
+        sc.nutritional_patterns,
+        sc.lifestyle_notes,
+        sc.risk_level,
+        sc.contributing_factors_json,
+        sc.screened_on
+      FROM students st
+      LEFT JOIN menstrual_baselines mb
+        ON mb.id = (
+          SELECT id FROM menstrual_baselines
+          WHERE student_id = st.id
+          ORDER BY updated_at DESC
+          LIMIT 1
+        )
+      LEFT JOIN screenings sc
+        ON sc.id = (
+          SELECT id FROM screenings
+          WHERE student_id = st.id
+          ORDER BY updated_at DESC
+          LIMIT 1
+        )
+      ORDER BY st.rowid DESC`,
+    );
+
+    const students: StudentRecord[] = joinedStudents.map((r) => ({
+      id: r.id,
+      externalId: r.external_id ?? r.id.slice(0, 6),
+      name: r.full_name,
+      age: r.age,
+      classSection: r.class_section,
+      school: r.school_name,
+      guardianContact: r.guardian_contact ?? 'Not provided',
+      lastPeriodDate: r.lmp_date ?? 'Not recorded',
+      cycleLengthDays: r.cycle_length_days ?? 28,
+      periodDurationDays: r.period_duration_days ?? 5,
+      flow: (r.flow as MenstrualFlow) || 'Normal',
+      irregularPeriods: r.irregular_periods === 1,
+      menstrualSymptoms: safeParseArray(r.menstrual_symptoms_json),
+      reportedSymptoms: safeParseArray(r.reported_symptoms_json),
+      medicalHistory: r.medical_history ?? 'None reported',
+      hemoglobin: r.hemoglobin,
+      dietaryHabit: (r.dietary_habit as DietaryHabit) || 'Mixed',
+      ironIntake: (r.iron_intake as IronIntake) || 'Weekly',
+      nutritionalPatterns: r.nutritional_patterns ?? 'Not specified',
+      lifestyleNotes: r.lifestyle_notes ?? 'None',
+      riskLevel: (r.risk_level as RiskLevel) || 'Low',
+      contributingFactors: safeParseArray(r.contributing_factors_json),
+      screenedOn: r.screened_on ?? '07 Dec 2026',
+    }));
+
+    const followUpRows = await db.getAllAsync<{
+      id: string;
+      student_id: string;
+      student_name: string;
+      risk_level: string;
+      action: string;
+      due_date: string;
+      status: string;
+      notes_json: string;
+    }>('SELECT * FROM followups ORDER BY updated_at DESC');
+
+    const followUps: FollowUpItem[] = followUpRows.map((f) => ({
+      id: f.id,
+      studentId: f.student_id,
+      studentName: f.student_name,
+      riskLevel: f.risk_level as RiskLevel,
+      action: f.action,
+      dueDate: f.due_date,
+      status: f.status as FollowUpStatus,
+      notes: safeParseArray(f.notes_json),
+    }));
+
+    const reportRows = await db.getAllAsync<{
+      id: string;
+      title: string;
+      subtitle: string;
+      student_id: string | null;
+      risk_level: string | null;
+      created_at: string;
+      summary_text: string;
+    }>('SELECT * FROM health_reports ORDER BY updated_at DESC');
+
+    const reports: HealthReportItem[] = reportRows.map((r) => ({
+      id: r.id,
+      title: r.title,
+      subtitle: r.subtitle,
+      studentId: r.student_id ?? undefined,
+      riskLevel: (r.risk_level as RiskLevel) ?? undefined,
+      createdAt: r.created_at,
+      summaryText: r.summary_text,
+    }));
+
+    const userRows = await db.getAllAsync<{
+      id: string;
+      name: string;
+      role: string;
+      assignment: string;
+      status: string;
+    }>('SELECT * FROM managed_users ORDER BY rowid ASC');
+
+    const managedUsers: ManagedUser[] = userRows.map((u) => ({
+      id: u.id,
+      name: u.name,
+      role: u.role as 'Teacher' | 'Healthcare Worker',
+      assignment: u.assignment,
+      status: u.status as AccountStatus,
+    }));
+
+    const outboxRows = await db.getAllAsync<{
+      id: string;
+      entity_type: string;
+      payload_json: string;
+    }>(
+      "SELECT id, entity_type, payload_json FROM sync_outbox WHERE sync_status = 'pending' ORDER BY created_at DESC",
+    );
+
+    const pendingSyncItems: SyncPendingItem[] = outboxRows.map((o) => {
+      let label = `${o.entity_type} update`;
+      try {
+        const parsed = JSON.parse(o.payload_json) as {
+          summary?: string;
+          name?: string;
+          studentName?: string;
+          title?: string;
+        };
+        label =
+          parsed.summary ??
+          (parsed.name ? `New student: ${parsed.name}` : undefined) ??
+          (parsed.studentName
+            ? `Follow-up: ${parsed.studentName}`
+            : undefined) ??
+          (parsed.title ? `Report: ${parsed.title}` : undefined) ??
+          label;
+      } catch {
+        // Use fallback label
+      }
+      return { id: o.id, label, status: 'Waiting' };
+    });
+
+    const syncedRow = await db.getFirstAsync<{ count: number }>(
+      "SELECT COUNT(*) as count FROM sync_outbox WHERE sync_status = 'synced'",
+    );
+    const lastSyncLabel = await settingsRepo.getLastSyncLabel(db);
+
+    return {
+      students,
+      followUps,
+      reports,
+      managedUsers,
+      pendingSyncItems,
+      syncedCount: 119 + (syncedRow?.count ?? 0),
+      lastSyncLabel,
+    };
+  },
+
+  async saveStudentWithBaselineAndScreening(
+    student: StudentRecord,
+    dbOverride?: SQLiteAdapter,
+  ): Promise<void> {
+    const db = dbOverride ?? (await getDatabase());
+    const timestamp = nowIsoUtc();
+
+    await db.withTransactionAsync(async () => {
+      await db.runAsync(
+        `INSERT INTO students (
+          id, external_id, full_name, age, class_section, school_name, guardian_contact, created_by, updated_at, sync_status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
+        student.id,
+        student.externalId,
+        student.name,
+        student.age,
+        student.classSection,
+        student.school,
+        student.guardianContact,
+        'teacher',
+        timestamp,
+      );
+
+      await db.runAsync(
+        `INSERT INTO menstrual_baselines (
+          id, student_id, menarche_started, period_duration_days, period_duration_is_default,
+          cycle_length_days, cycle_length_is_default, lmp_date, lmp_unknown,
+          flow, irregular_periods, menstrual_symptoms_json, updated_at, sync_status
+        ) VALUES (?, ?, 1, ?, 0, ?, 0, ?, 0, ?, ?, ?, ?, 'pending')`,
+        generateUuidV4(),
+        student.id,
+        student.periodDurationDays,
+        student.cycleLengthDays,
+        student.lastPeriodDate,
+        student.flow,
+        student.irregularPeriods ? 1 : 0,
+        JSON.stringify(student.menstrualSymptoms),
+        timestamp,
+      );
+
+      const screeningId = generateUuidV4();
+      await db.runAsync(
+        `INSERT INTO screenings (
+          id, student_id, reported_symptoms_json, medical_history, hemoglobin,
+          dietary_habit, iron_intake, nutritional_patterns, lifestyle_notes,
+          risk_level, contributing_factors_json, screened_on, updated_at, sync_status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
+        screeningId,
+        student.id,
+        JSON.stringify(student.reportedSymptoms),
+        student.medicalHistory,
+        student.hemoglobin,
+        student.dietaryHabit,
+        student.ironIntake,
+        student.nutritionalPatterns,
+        student.lifestyleNotes,
+        student.riskLevel,
+        JSON.stringify(student.contributingFactors),
+        student.screenedOn,
+        timestamp,
+      );
+
+      await enqueueSyncAndAudit(db, {
+        entityType: 'students',
+        entityId: student.id,
+        operation: 'insert',
+        payload: {
+          summary: `New student: ${student.name}`,
+          studentId: student.id,
+          externalId: student.externalId,
+          screeningId,
+          riskLevel: student.riskLevel,
+        },
+        auditAction: 'student_registered_and_screened',
+      });
+    });
+  },
+
+  async appendScreening(
+    student: StudentRecord,
+    dbOverride?: SQLiteAdapter,
+  ): Promise<void> {
+    const db = dbOverride ?? (await getDatabase());
+    const timestamp = nowIsoUtc();
+    const screeningId = generateUuidV4();
+
+    await db.withTransactionAsync(async () => {
+      await db.runAsync(
+        `INSERT INTO screenings (
+          id, student_id, reported_symptoms_json, medical_history, hemoglobin,
+          dietary_habit, iron_intake, nutritional_patterns, lifestyle_notes,
+          risk_level, contributing_factors_json, screened_on, updated_at, sync_status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
+        screeningId,
+        student.id,
+        JSON.stringify(student.reportedSymptoms),
+        student.medicalHistory,
+        student.hemoglobin,
+        student.dietaryHabit,
+        student.ironIntake,
+        student.nutritionalPatterns,
+        student.lifestyleNotes,
+        student.riskLevel,
+        JSON.stringify(student.contributingFactors),
+        student.screenedOn,
+        timestamp,
+      );
+
+      await enqueueSyncAndAudit(db, {
+        entityType: 'screenings',
+        entityId: screeningId,
+        operation: 'insert',
+        payload: {
+          summary: `Risk screening: ${student.name} (${student.riskLevel})`,
+          studentId: student.id,
+          riskLevel: student.riskLevel,
+        },
+        auditAction: 'screening_evaluated',
+      });
+    });
+  },
+
+  async insertFollowUp(
+    item: FollowUpItem,
+    dbOverride?: SQLiteAdapter,
+  ): Promise<void> {
+    const db = dbOverride ?? (await getDatabase());
+    const timestamp = nowIsoUtc();
+
+    await db.withTransactionAsync(async () => {
+      await db.runAsync(
+        `INSERT INTO followups (
+          id, student_id, student_name, risk_level, action, due_date, status, notes_json, updated_at, sync_status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
+        item.id,
+        item.studentId,
+        item.studentName,
+        item.riskLevel,
+        item.action,
+        item.dueDate,
+        item.status,
+        JSON.stringify(item.notes),
+        timestamp,
+      );
+
+      await enqueueSyncAndAudit(db, {
+        entityType: 'followups',
+        entityId: item.id,
+        operation: 'insert',
+        payload: { summary: `Follow-up: ${item.studentName}`, ...item },
+        auditAction: 'followup_created',
+      });
+    });
+  },
+
+  async updateFollowUpStatus(
+    followUpId: string,
+    status: FollowUpStatus,
+    dbOverride?: SQLiteAdapter,
+  ): Promise<void> {
+    const db = dbOverride ?? (await getDatabase());
+    const timestamp = nowIsoUtc();
+
+    await db.withTransactionAsync(async () => {
+      await db.runAsync(
+        `UPDATE followups SET status = ?, updated_at = ?, sync_status = 'pending' WHERE id = ?`,
+        status,
+        timestamp,
+        followUpId,
+      );
+
+      await enqueueSyncAndAudit(db, {
+        entityType: 'followups',
+        entityId: followUpId,
+        operation: 'update',
+        payload: { summary: `Follow-up marked ${status}`, followUpId, status },
+        auditAction: 'followup_status_updated',
+      });
+    });
+  },
+
+  async updateFollowUpNotes(
+    followUpId: string,
+    notes: string[],
+    dbOverride?: SQLiteAdapter,
+  ): Promise<void> {
+    const db = dbOverride ?? (await getDatabase());
+    const timestamp = nowIsoUtc();
+
+    await db.withTransactionAsync(async () => {
+      await db.runAsync(
+        `UPDATE followups SET notes_json = ?, updated_at = ?, sync_status = 'pending' WHERE id = ?`,
+        JSON.stringify(notes),
+        timestamp,
+        followUpId,
+      );
+
+      await enqueueSyncAndAudit(db, {
+        entityType: 'followups',
+        entityId: followUpId,
+        operation: 'update',
+        payload: { summary: 'Follow-up note updated', followUpId, notes },
+        auditAction: 'followup_note_added',
+      });
+    });
+  },
+
+  async insertReport(
+    report: HealthReportItem,
+    dbOverride?: SQLiteAdapter,
+  ): Promise<void> {
+    const db = dbOverride ?? (await getDatabase());
+    const timestamp = nowIsoUtc();
+
+    await db.withTransactionAsync(async () => {
+      await db.runAsync(
+        `INSERT INTO health_reports (
+          id, title, subtitle, student_id, risk_level, created_at, summary_text, updated_at, sync_status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
+        report.id,
+        report.title,
+        report.subtitle,
+        report.studentId ?? null,
+        report.riskLevel ?? null,
+        report.createdAt,
+        report.summaryText,
+        timestamp,
+      );
+
+      await enqueueSyncAndAudit(db, {
+        entityType: 'health_reports',
+        entityId: report.id,
+        operation: 'insert',
+        payload: { summary: `Report: ${report.title}`, id: report.id },
+        auditAction: 'health_report_generated',
+      });
+    });
+  },
+
+  async markOutboxSynced(dbOverride?: SQLiteAdapter): Promise<string> {
+    const db = dbOverride ?? (await getDatabase());
+    const timestamp = nowIsoUtc();
+    const label = 'just now';
+
+    await db.withTransactionAsync(async () => {
+      await db.runAsync(
+        `UPDATE sync_outbox SET sync_status = 'synced', updated_at = ? WHERE sync_status = 'pending'`,
+        timestamp,
+      );
+      await db.runAsync(
+        `UPDATE students SET sync_status = 'synced' WHERE sync_status = 'pending'`,
+      );
+      await db.runAsync(
+        `UPDATE menstrual_baselines SET sync_status = 'synced' WHERE sync_status = 'pending'`,
+      );
+      await db.runAsync(
+        `UPDATE screenings SET sync_status = 'synced' WHERE sync_status = 'pending'`,
+      );
+      await db.runAsync(
+        `UPDATE followups SET sync_status = 'synced' WHERE sync_status = 'pending'`,
+      );
+      await db.runAsync(
+        `UPDATE health_reports SET sync_status = 'synced' WHERE sync_status = 'pending'`,
+      );
+      await settingsRepo.setLastSyncLabel(label, db);
+    });
+
+    return label;
+  },
+
+  async updateManagedUser(
+    user: ManagedUser,
+    dbOverride?: SQLiteAdapter,
+  ): Promise<void> {
+    const db = dbOverride ?? (await getDatabase());
+    const timestamp = nowIsoUtc();
+
+    await db.withTransactionAsync(async () => {
+      await db.runAsync(
+        `UPDATE managed_users SET assignment = ?, status = ?, updated_at = ?, sync_status = 'pending' WHERE id = ?`,
+        user.assignment,
+        user.status,
+        timestamp,
+        user.id,
+      );
+
+      await enqueueSyncAndAudit(db, {
+        entityType: 'managed_users',
+        entityId: user.id,
+        operation: 'update',
+        payload: { summary: `User updated: ${user.name}`, ...user },
+        auditAction: 'admin_user_updated',
+      });
+    });
+  },
+};
