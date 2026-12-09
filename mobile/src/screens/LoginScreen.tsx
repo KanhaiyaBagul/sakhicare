@@ -17,7 +17,10 @@ import type { RootStackParamList, UserRole } from '../types/navigation';
 import { colors, radii, spacing, touchTargets } from '../theme/tokens';
 import { OfflineTopBar } from '../components/OfflineTopBar';
 import { PrimaryButton } from '../components/PrimaryButton';
+import { authService } from '../services/authService';
+import { syncService } from '../services/syncService';
 import { useAppStore } from '../store/useAppStore';
+import { useClinicalStore } from '../store/useClinicalStore';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Login'>;
 
@@ -40,39 +43,96 @@ function inferRoleFromIdentifier(identifier: string): UserRole {
 
 export const LoginScreen: React.FC<Props> = ({ navigation }) => {
   const { t } = useTranslation();
+  const isOffline = useAppStore((s) => s.isOffline);
+  const setAuthenticatedUser = useAppStore((s) => s.setAuthenticatedUser);
   const loginDemoUser = useAppStore((s) => s.loginDemoUser);
+  const hydrateFromDb = useClinicalStore((s) => s.hydrateFromDb);
 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showForgotNotice, setShowForgotNotice] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const routeMap: Record<
+    UserRole,
+    'TeacherTabs' | 'HealthcareTabs' | 'StudentTabs' | 'AdminTabs'
+  > = {
+    teacher: 'TeacherTabs',
+    healthcare_worker: 'HealthcareTabs',
+    student: 'StudentTabs',
+    admin: 'AdminTabs',
+  };
 
   const redirectToRoleHome = (role: UserRole, idOverride?: string) => {
     const resolvedId = (idOverride ?? identifier).trim() || `${role}@school.in`;
     loginDemoUser(resolvedId, role);
-    const routeMap: Record<
-      UserRole,
-      'TeacherTabs' | 'HealthcareTabs' | 'StudentTabs' | 'AdminTabs'
-    > = {
-      teacher: 'TeacherTabs',
-      healthcare_worker: 'HealthcareTabs',
-      student: 'StudentTabs',
-      admin: 'AdminTabs',
-    };
     navigation.reset({
       index: 0,
       routes: [{ name: routeMap[role] }],
     });
   };
 
-  const handleLogin = () => {
+  const handleLogin = async () => {
     if (!identifier.trim() || !password.trim()) {
       setErrorMessage(t('login.validationEmpty'));
       return;
     }
     setErrorMessage(null);
-    redirectToRoleHome(inferRoleFromIdentifier(identifier), identifier);
+    setSubmitting(true);
+
+    const res = await authService.loginUser({
+      identifier,
+      password,
+      isOffline,
+    });
+    setSubmitting(false);
+
+    if (!res.ok) {
+      setErrorMessage(res.error);
+      return;
+    }
+
+    const { profile } = res;
+    setAuthenticatedUser({
+      uid: profile.uid,
+      identifier: profile.email,
+      role: profile.role,
+      status: profile.status,
+      schoolId: profile.schoolId,
+    });
+
+    if (
+      profile.status === 'pending' &&
+      (profile.role === 'teacher' || profile.role === 'healthcare_worker')
+    ) {
+      navigation.reset({
+        index: 0,
+        routes: [
+          {
+            name: 'PendingApproval',
+            params: {
+              uid: profile.uid,
+              email: profile.email,
+              role: profile.role,
+            },
+          },
+        ],
+      });
+      return;
+    }
+
+    void hydrateFromDb().then(() => {
+      if (!isOffline) {
+        void syncService.syncOutboxWithFirestore();
+      }
+    });
+
+    navigation.reset({
+      index: 0,
+      routes: [{ name: routeMap[profile.role] }],
+    });
   };
 
   return (
@@ -169,8 +229,9 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
 
             <PrimaryButton
               testID="login-submit-btn"
-              label={t('login.loginButton')}
-              onPress={handleLogin}
+              label={submitting ? t('common.loading') : t('login.loginButton')}
+              disabled={submitting}
+              onPress={() => void handleLogin()}
             />
 
             <View style={styles.registerRow}>

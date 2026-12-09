@@ -10,6 +10,7 @@ import { RoleSelectionScreen } from '../screens/RoleSelectionScreen';
 import { TeacherRegistrationScreen } from '../screens/TeacherRegistrationScreen';
 import { HealthcareRegistrationScreen } from '../screens/HealthcareRegistrationScreen';
 import { StudentRegistrationScreen } from '../screens/StudentRegistrationScreen';
+import { PendingApprovalScreen } from '../screens/PendingApprovalScreen';
 import { PeriodDurationScreen } from '../screens/preinfo/PeriodDurationScreen';
 import { CycleLengthScreen } from '../screens/preinfo/CycleLengthScreen';
 import { LastPeriodDateScreen } from '../screens/preinfo/LastPeriodDateScreen';
@@ -71,6 +72,10 @@ export const RootNavigator: React.FC = () => {
         <Stack.Screen
           name="StudentRegistration"
           component={StudentRegistrationScreen}
+        />
+        <Stack.Screen
+          name="PendingApproval"
+          component={PendingApprovalScreen}
         />
 
         {/* Student-Only Pre-Info Onboarding (P1-P4) */}

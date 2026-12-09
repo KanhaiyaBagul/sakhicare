@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { CheckCircle2, Clock } from 'lucide-react-native';
@@ -6,6 +6,7 @@ import { colors, radii, spacing } from '../../theme/tokens';
 import { BerryHeaderLayout } from '../../components/BerryHeaderLayout';
 import { StatTile } from '../../components/StatTile';
 import { PrimaryButton } from '../../components/PrimaryButton';
+import { syncService } from '../../services/syncService';
 import { useClinicalStore } from '../../store/useClinicalStore';
 
 export const SynchronizationStatusScreen: React.FC = () => {
@@ -13,7 +14,19 @@ export const SynchronizationStatusScreen: React.FC = () => {
   const pendingSyncItems = useClinicalStore((s) => s.pendingSyncItems);
   const syncedCount = useClinicalStore((s) => s.syncedCount);
   const lastSyncLabel = useClinicalStore((s) => s.lastSyncLabel);
-  const simulateSyncNow = useClinicalStore((s) => s.simulateSyncNow);
+  const hydrateFromDb = useClinicalStore((s) => s.hydrateFromDb);
+
+  const [syncing, setSyncing] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  const handleSyncNow = async () => {
+    setSyncing(true);
+    setStatusMessage(null);
+    const result = await syncService.syncOutboxWithFirestore();
+    await hydrateFromDb();
+    setSyncing(false);
+    setStatusMessage(result.message);
+  };
 
   return (
     <BerryHeaderLayout
@@ -24,8 +37,9 @@ export const SynchronizationStatusScreen: React.FC = () => {
         <View style={styles.footer}>
           <PrimaryButton
             testID="sync-now-btn"
-            label="Sync now"
-            onPress={simulateSyncNow}
+            label={syncing ? 'Syncing...' : 'Sync now'}
+            disabled={syncing}
+            onPress={() => void handleSyncNow()}
           />
           <Text style={styles.connectHint}>
             Connect to Wi-Fi or mobile data to sync
@@ -36,6 +50,14 @@ export const SynchronizationStatusScreen: React.FC = () => {
       <View style={styles.banner}>
         <Text style={styles.bannerText}>All data saved locally</Text>
       </View>
+
+      {statusMessage ? (
+        <View style={styles.statusBanner}>
+          <Text testID="sync-status-message" style={styles.statusBannerText}>
+            {statusMessage}
+          </Text>
+        </View>
+      ) : null}
 
       <View style={styles.statsRow}>
         <StatTile
@@ -83,6 +105,19 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: colors.primaryDark,
+  },
+  statusBanner: {
+    backgroundColor: colors.surfaceBadge,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    padding: spacing.md,
+  },
+  statusBannerText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.primaryDark,
+    textAlign: 'center',
   },
   statsRow: {
     flexDirection: 'row',

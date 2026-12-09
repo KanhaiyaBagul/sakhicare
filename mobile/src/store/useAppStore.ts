@@ -9,22 +9,27 @@ import { settingsRepo } from '../db/repositories/settingsRepo';
 import { sessionRepo } from '../db/repositories/sessionRepo';
 import { generateUuidV4 } from '../db/types';
 
+export interface ActiveUserSession {
+  uid: string;
+  identifier: string;
+  role: UserRole;
+  status: string;
+  schoolId?: string | null;
+}
+
 interface AppState {
   language: SupportedLanguage;
   languageHydrated: boolean;
   dbReady: boolean;
   isOffline: boolean;
   selectedRegisterRole: RegisterableRole;
-  activeUser: {
-    uid: string;
-    identifier: string;
-    role: UserRole;
-    status: string;
-  } | null;
+  activeUser: ActiveUserSession | null;
 
   hydrateLanguage: () => Promise<SupportedLanguage>;
   setLanguage: (lang: SupportedLanguage) => Promise<void>;
+  setIsOffline: (offline: boolean) => void;
   setSelectedRegisterRole: (role: RegisterableRole) => void;
+  setAuthenticatedUser: (user: ActiveUserSession) => void;
   loginDemoUser: (identifier: string, role: UserRole) => void;
   logoutDemoUser: () => void;
 }
@@ -56,6 +61,7 @@ export const useAppStore = create<AppState>((set) => ({
               identifier: savedSession.identifier,
               role: savedSession.role as UserRole,
               status: savedSession.status,
+              schoolId: savedSession.school_id,
             }
           : null,
       });
@@ -76,7 +82,11 @@ export const useAppStore = create<AppState>((set) => ({
     }
   },
 
+  setIsOffline: (offline) => set({ isOffline: offline }),
+
   setSelectedRegisterRole: (role) => set({ selectedRegisterRole: role }),
+
+  setAuthenticatedUser: (user) => set({ activeUser: user }),
 
   loginDemoUser: (identifier, role) => {
     const cleanId = identifier.trim() || 'name@school.in';
@@ -87,6 +97,7 @@ export const useAppStore = create<AppState>((set) => ({
         identifier: cleanId,
         role,
         status: 'active',
+        schoolId: 'zp-high-school',
       },
     });
     void initDatabase()
@@ -95,6 +106,7 @@ export const useAppStore = create<AppState>((set) => ({
           uid,
           identifier: cleanId,
           role,
+          schoolId: 'zp-high-school',
           status: 'active',
         }),
       )

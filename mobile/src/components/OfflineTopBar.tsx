@@ -1,9 +1,10 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { ArrowLeft, WifiOff } from 'lucide-react-native';
+import { ArrowLeft, Wifi, WifiOff } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { colors, radii, spacing, touchTargets } from '../theme/tokens';
 import { SakhiLogo } from './SakhiLogo';
+import { useAppStore } from '../store/useAppStore';
 
 interface OfflineTopBarProps {
   variant?: 'light' | 'berry';
@@ -23,6 +24,7 @@ export const OfflineTopBar: React.FC<OfflineTopBarProps> = ({
   showBrand = true,
 }) => {
   const { t } = useTranslation();
+  const isOffline = useAppStore((s) => s.isOffline);
   const isBerry = variant === 'berry';
 
   return (
@@ -100,17 +102,30 @@ export const OfflineTopBar: React.FC<OfflineTopBarProps> = ({
             },
           ]}
         >
-          <WifiOff
-            size={13}
-            color={isBerry ? colors.textOnPrimary : colors.primaryDark}
-          />
+          {isOffline ? (
+            <WifiOff
+              size={13}
+              color={isBerry ? colors.textOnPrimary : colors.primaryDark}
+            />
+          ) : (
+            <Wifi
+              size={13}
+              color={isBerry ? colors.textOnPrimary : colors.success}
+            />
+          )}
           <Text
             style={[
               styles.offlineText,
-              { color: isBerry ? colors.textOnPrimary : colors.primaryDark },
+              {
+                color: isBerry
+                  ? colors.textOnPrimary
+                  : isOffline
+                    ? colors.primaryDark
+                    : colors.success,
+              },
             ]}
           >
-            {t('common.offline')}
+            {isOffline ? t('common.offline') : t('common.online')}
           </Text>
         </View>
       </View>

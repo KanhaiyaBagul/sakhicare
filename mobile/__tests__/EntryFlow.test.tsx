@@ -28,6 +28,7 @@ describe('SakhiCare Full 30-Screen Frontend Flows', () => {
       useAppStore.setState({
         language: 'en',
         languageHydrated: false,
+        isOffline: true,
         selectedRegisterRole: 'teacher',
         activeUser: null,
       });
@@ -40,7 +41,7 @@ describe('SakhiCare Full 30-Screen Frontend Flows', () => {
     jest.useRealTimers();
   });
 
-  it('routes Teacher Registration to Teacher Dashboard and completes 4-step Add Student + AI Risk + Recommendations + Follow-up', async () => {
+  it('routes Teacher Registration through Pending Approval gate into Teacher Dashboard and 4-step Add Student + Risk + Follow-up', async () => {
     const { getByText, getByTestId } = await render(<App />);
 
     await navigateToRoleSelection(getByText, getByTestId);
@@ -50,6 +51,12 @@ describe('SakhiCare Full 30-Screen Frontend Flows', () => {
     await waitFor(() => expect(getByText('Teacher Registration')).toBeTruthy());
     await fireEvent.press(getByTestId('teacher-reg-demo-btn'));
     await fireEvent.press(getByTestId('teacher-reg-submit-btn'));
+
+    // Admin Approval Gate
+    await waitFor(() =>
+      expect(getByText('Pending Admin Approval')).toBeTruthy(),
+    );
+    await fireEvent.press(getByTestId('pending-demo-preview-btn'));
 
     // Screen 9: Teacher Dashboard
     await waitFor(() =>
@@ -78,7 +85,7 @@ describe('SakhiCare Full 30-Screen Frontend Flows', () => {
     await waitFor(() => expect(getByText('Dietary habit')).toBeTruthy());
     await fireEvent.press(getByTestId('add-student-save-btn'));
 
-    // Screen 15: Student Health Record -> Screen 17: AI Risk Assessment -> Screen 18: Recommendations -> Screen 19: Follow-up
+    // Screen 15 -> 17 -> 18 -> 19
     await waitFor(() => expect(getByText('Health Record')).toBeTruthy());
     expect(getByText('Kiran Deshmukh')).toBeTruthy();
 
@@ -99,7 +106,7 @@ describe('SakhiCare Full 30-Screen Frontend Flows', () => {
     );
   });
 
-  it('routes Healthcare Registration to Healthcare Dashboard, High-Risk queue, and Health Analytics', async () => {
+  it('routes Healthcare Registration through Pending Approval into Healthcare Dashboard and High-Risk queue', async () => {
     const { getByText, getByTestId } = await render(<App />);
 
     await navigateToRoleSelection(getByText, getByTestId);
@@ -111,6 +118,11 @@ describe('SakhiCare Full 30-Screen Frontend Flows', () => {
     );
     await fireEvent.press(getByTestId('healthcare-reg-demo-btn'));
     await fireEvent.press(getByTestId('healthcare-reg-submit-btn'));
+
+    await waitFor(() =>
+      expect(getByText('Pending Admin Approval')).toBeTruthy(),
+    );
+    await fireEvent.press(getByTestId('pending-demo-preview-btn'));
 
     // Screen 26: Healthcare Dashboard -> Screen 27: High-Risk Students
     await waitFor(() =>
@@ -152,7 +164,7 @@ describe('SakhiCare Full 30-Screen Frontend Flows', () => {
     ).toBeTruthy();
   });
 
-  it('supports Admin Demo Login -> Admin Dashboard -> User Management approval & Sync', async () => {
+  it('supports Admin Demo Login -> Admin Dashboard -> User Management approval', async () => {
     const { getByText, getByTestId } = await render(<App />);
 
     await fireEvent.press(getByTestId('splash-container'));

@@ -7,6 +7,7 @@ import { colors, radii, spacing } from '../theme/tokens';
 import { BerryHeaderLayout } from '../components/BerryHeaderLayout';
 import { FormInput } from '../components/FormInput';
 import { PrimaryButton } from '../components/PrimaryButton';
+import { authService } from '../services/authService';
 import { useAppStore } from '../store/useAppStore';
 
 type Props = NativeStackScreenProps<
@@ -18,7 +19,7 @@ export const HealthcareRegistrationScreen: React.FC<Props> = ({
   navigation,
 }) => {
   const { t } = useTranslation();
-  const loginDemoUser = useAppStore((s) => s.loginDemoUser);
+  const setAuthenticatedUser = useAppStore((s) => s.setAuthenticatedUser);
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -27,6 +28,7 @@ export const HealthcareRegistrationScreen: React.FC<Props> = ({
   const [organization, setOrganization] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const fillDemo = () => {
@@ -40,7 +42,7 @@ export const HealthcareRegistrationScreen: React.FC<Props> = ({
     setError(null);
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     const required = [
       fullName,
       email,
@@ -59,11 +61,44 @@ export const HealthcareRegistrationScreen: React.FC<Props> = ({
       return;
     }
     setError(null);
-    const identifier = email.trim() || mobile.trim();
-    loginDemoUser(identifier, 'healthcare_worker');
+    setSubmitting(true);
+    const res = await authService.registerStaffUser({
+      role: 'healthcare_worker',
+      fullName,
+      email,
+      mobile,
+      staffId: workerId,
+      schoolOrOrg: organization,
+      password,
+    });
+    setSubmitting(false);
+
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
+
+    setAuthenticatedUser({
+      uid: res.profile.uid,
+      identifier: res.profile.email,
+      role: 'healthcare_worker',
+      status: res.profile.status,
+      schoolId: res.profile.schoolId,
+    });
+
     navigation.reset({
       index: 0,
-      routes: [{ name: 'HealthcareTabs' }],
+      routes: [
+        {
+          name: 'PendingApproval',
+          params: {
+            uid: res.profile.uid,
+            email: res.profile.email,
+            role: 'healthcare_worker',
+            offlineCreated: res.source === 'offline_cache',
+          },
+        },
+      ],
     });
   };
 
@@ -75,8 +110,9 @@ export const HealthcareRegistrationScreen: React.FC<Props> = ({
       footer={
         <PrimaryButton
           testID="healthcare-reg-submit-btn"
-          label={t('registration.healthcare.submit')}
-          onPress={handleSubmit}
+          label={submitting ? t('common.loading') : t('registration.healthcare.submit')}
+          disabled={submitting}
+          onPress={() => void handleSubmit()}
         />
       }
     >

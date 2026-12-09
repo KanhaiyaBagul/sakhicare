@@ -16,7 +16,7 @@ import {
   type StudentRecord,
   type SyncPendingItem,
 } from '../seedData';
-import { generateUuidV4, nowIsoUtc, type SQLiteAdapter } from '../types';
+import { generateUuidV4, nowIsoUtc, type SQLiteAdapter, type SyncOutboxRow } from '../types';
 import { enqueueSyncAndAudit } from './outboxHelper';
 import { settingsRepo } from './settingsRepo';
 
@@ -693,5 +693,184 @@ export const clinicalRepo = {
         auditAction: 'admin_user_updated',
       });
     });
+  },
+
+  async getPendingOutboxRows(
+    dbOverride?: SQLiteAdapter,
+  ): Promise<SyncOutboxRow[]> {
+    const db = dbOverride ?? (await getDatabase());
+    return db.getAllAsync<SyncOutboxRow>(
+      `SELECT * FROM sync_outbox
+       WHERE sync_status IN ('pending', 'error')
+       ORDER BY created_at ASC`,
+    );
+  },
+
+  async markOutboxRowSynced(
+    outboxId: string,
+    entityType: string,
+    entityId: string,
+    dbOverride?: SQLiteAdapter,
+  ): Promise<void> {
+    const db = dbOverride ?? (await getDatabase());
+    const timestamp = nowIsoUtc();
+    const tableMap: Record<string, string> = {
+      students: 'students',
+      menstrual_baselines: 'menstrual_baselines',
+      screenings: 'screenings',
+      followups: 'followups',
+      health_reports: 'health_reports',
+      managed_users: 'managed_users',
+    };
+
+    await db.withTransactionAsync(async () => {
+      await db.runAsync(
+        `UPDATE sync_outbox
+         SET sync_status = 'synced', attempts = attempts + 1, last_error = NULL, updated_at = ?
+         WHERE id = ?`,
+        timestamp,
+        outboxId,
+      );
+      const targetTable = tableMap[entityType];
+      if (targetTable) {
+        await db.runAsync(
+          `UPDATE ${targetTable} SET sync_status = 'synced' WHERE id = ?`,
+          entityId,
+        );
+      }
+    });
+  },
+
+  async markOutboxRowError(
+    outboxId: string,
+    errorMessage: string,
+    dbOverride?: SQLiteAdapter,
+  ): Promise<void> {
+    const db = dbOverride ?? (await getDatabase());
+    const timestamp = nowIsoUtc();
+    await db.runAsync(
+      `UPDATE sync_outbox
+       SET sync_status = 'error', attempts = attempts + 1, last_error = ?, updated_at = ?
+       WHERE id = ?`,
+      errorMessage,
+      timestamp,
+      outboxId,
+    );
+  },
+
+  /**
+   * Merges pulled Firestore student, append-only screening, and followup docs
+   * into local SQLite without overwriting historical screenings.
+   */
+  async mergeRemoteRecords(
+    params: {
+      students?: Array<Record<string, unknown>>;
+      screenings?: Array<Record<string, unknown>>;
+      followups?: Array<Record<string, unknown>>;
+    },
+    dbOverride?: SQLiteAdapter,
+  ): Promise<number> {
+    const db = dbOverride ?? (await getDatabase());
+    let merged = 0;
+
+    await db.withTransactionAsync(async () => {
+      for (const s of params.students ?? []) {
+        const id = String(s.id ?? '');
+        if (!id) continue;
+        const existing = await db.getFirstAsync<{ updated_at: string }>(
+          'SELECT updated_at FROM students WHERE id = ?',
+          id,
+        );
+        const remoteUpdated = String(s.updatedAt ?? s.updated_at ?? nowIsoUtc());
+        if (!existing || remoteUpdated > existing.updated_at) {
+          await db.runAsync(
+            `INSERT INTO students (
+              id, external_id, full_name, age, class_section, school_name, guardian_contact, created_by, updated_at, sync_status
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'synced')
+            ON CONFLICT(id) DO UPDATE SET
+              full_name = excluded.full_name,
+              age = excluded.age,
+              class_section = excluded.class_section,
+              school_name = excluded.school_name,
+              guardian_contact = excluded.guardian_contact,
+              updated_at = excluded.updated_at,
+              sync_status = 'synced'`,
+            id,
+            String(s.externalId ?? s.external_id ?? id.slice(0, 6)),
+            String(s.name ?? s.full_name ?? 'Student'),
+            Number(s.age ?? 14),
+            String(s.classSection ?? s.class_section ?? '8-B'),
+            String(s.school ?? s.school_name ?? 'Z.P. High School'),
+            s.guardianContact ? String(s.guardianContact) : null,
+            'sync',
+            remoteUpdated,
+          );
+          merged += 1;
+        }
+      }
+
+      // Append-only screenings: never overwrite historical screening visits
+      for (const sc of params.screenings ?? []) {
+        const id = String(sc.id ?? '');
+        const studentId = String(sc.studentId ?? sc.student_id ?? '');
+        if (!id || !studentId) continue;
+        const exists = await db.getFirstAsync<{ id: string }>(
+          'SELECT id FROM screenings WHERE id = ?',
+          id,
+        );
+        if (!exists) {
+          await db.runAsync(
+            `INSERT INTO screenings (
+              id, student_id, reported_symptoms_json, medical_history, hemoglobin,
+              dietary_habit, iron_intake, nutritional_patterns, lifestyle_notes,
+              risk_level, contributing_factors_json, screened_on, updated_at, sync_status
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'synced')`,
+            id,
+            studentId,
+            JSON.stringify(sc.reportedSymptoms ?? []),
+            String(sc.medicalHistory ?? 'None reported'),
+            typeof sc.hemoglobin === 'number' ? sc.hemoglobin : null,
+            String(sc.dietaryHabit ?? 'Mixed'),
+            String(sc.ironIntake ?? 'Weekly'),
+            String(sc.nutritionalPatterns ?? ''),
+            String(sc.lifestyleNotes ?? ''),
+            String(sc.riskLevel ?? 'Low'),
+            JSON.stringify(sc.contributingFactors ?? []),
+            String(sc.screenedOn ?? '07 Dec 2026'),
+            String(sc.updatedAt ?? nowIsoUtc()),
+          );
+          merged += 1;
+        }
+      }
+
+      // Append-only / status-merged followups
+      for (const fu of params.followups ?? []) {
+        const id = String(fu.id ?? '');
+        const studentId = String(fu.studentId ?? fu.student_id ?? '');
+        if (!id || !studentId) continue;
+        await db.runAsync(
+          `INSERT INTO followups (
+            id, student_id, student_name, risk_level, action, due_date, status, notes_json, updated_at, sync_status
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'synced')
+          ON CONFLICT(id) DO UPDATE SET
+            status = excluded.status,
+            notes_json = excluded.notes_json,
+            updated_at = excluded.updated_at,
+            sync_status = 'synced'`,
+          id,
+          studentId,
+          String(fu.studentName ?? 'Student'),
+          String(fu.riskLevel ?? 'Medium'),
+          String(fu.action ?? 'Refer to PHC'),
+          String(fu.dueDate ?? 'Due 15 Dec'),
+          String(fu.status ?? 'Pending'),
+          JSON.stringify(fu.notes ?? []),
+          String(fu.updatedAt ?? nowIsoUtc()),
+        );
+        merged += 1;
+      }
+    });
+
+    return merged;
   },
 };

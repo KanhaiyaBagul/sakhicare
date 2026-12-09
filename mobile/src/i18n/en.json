@@ -3,6 +3,7 @@
     "appName": "SakhiCare",
     "tagline": "AI-Based Offline Menstrual Health & Anemia Risk Monitoring",
     "offline": "Offline",
+    "online": "Online",
     "continue": "Continue",
     "back": "Back",
     "loading": "Loading",

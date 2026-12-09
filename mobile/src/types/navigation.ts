@@ -12,6 +12,12 @@ export type RootStackParamList = {
   TeacherRegistration: undefined;
   HealthcareRegistration: undefined;
   StudentRegistration: undefined;
+  PendingApproval: {
+    uid: string;
+    email: string;
+    role: 'teacher' | 'healthcare_worker';
+    offlineCreated?: boolean;
+  };
   StudentPreInfoDuration: undefined;
   StudentPreInfoCycleLength: undefined;
   StudentPreInfoLastPeriod: undefined;

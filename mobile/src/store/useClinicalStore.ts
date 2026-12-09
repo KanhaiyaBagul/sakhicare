@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { RiskLevel } from '../types/navigation';
 import { initDatabase } from '../db/database';
 import { clinicalRepo } from '../db/repositories/clinicalRepo';
+import { syncService } from '../services/syncService';
 import {
   ASSIGNED_SCHOOLS,
   FAQ_ANSWERS,
@@ -526,7 +527,10 @@ export const useClinicalStore = create<ClinicalState>((set, get) => ({
         u.id === userId ? updated : u,
       ),
     }));
-    persistInBackground(() => clinicalRepo.updateManagedUser(updated));
+    persistInBackground(async () => {
+      await clinicalRepo.updateManagedUser(updated);
+      await syncService.pushAdminUserApproval(updated);
+    });
   },
 
   toggleBlockUser: (userId) => {
@@ -542,7 +546,10 @@ export const useClinicalStore = create<ClinicalState>((set, get) => ({
         u.id === userId ? updated : u,
       ),
     }));
-    persistInBackground(() => clinicalRepo.updateManagedUser(updated));
+    persistInBackground(async () => {
+      await clinicalRepo.updateManagedUser(updated);
+      await syncService.pushAdminUserApproval(updated);
+    });
   },
 
   assignUserScope: (userId, assignment) => {
@@ -558,6 +565,9 @@ export const useClinicalStore = create<ClinicalState>((set, get) => ({
         u.id === userId ? updated : u,
       ),
     }));
-    persistInBackground(() => clinicalRepo.updateManagedUser(updated));
+    persistInBackground(async () => {
+      await clinicalRepo.updateManagedUser(updated);
+      await syncService.pushAdminUserApproval(updated);
+    });
   },
 }));

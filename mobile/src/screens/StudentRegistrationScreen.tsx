@@ -7,12 +7,16 @@ import { colors, radii, spacing } from '../theme/tokens';
 import { BerryHeaderLayout } from '../components/BerryHeaderLayout';
 import { FormInput } from '../components/FormInput';
 import { PrimaryButton } from '../components/PrimaryButton';
+import { authService } from '../services/authService';
+import { useAppStore } from '../store/useAppStore';
 import { usePreInfoStore } from '../store/usePreInfoStore';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'StudentRegistration'>;
 
 export const StudentRegistrationScreen: React.FC<Props> = ({ navigation }) => {
   const { t } = useTranslation();
+  const isOffline = useAppStore((s) => s.isOffline);
+  const setAuthenticatedUser = useAppStore((s) => s.setAuthenticatedUser);
   const setStudentDraft = usePreInfoStore((s) => s.setStudentDraft);
 
   const [fullName, setFullName] = useState('');
@@ -21,6 +25,7 @@ export const StudentRegistrationScreen: React.FC<Props> = ({ navigation }) => {
   const [school, setSchool] = useState('');
   const [guardianContact, setGuardianContact] = useState('');
   const [password, setPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const fillDemo = () => {
@@ -33,7 +38,7 @@ export const StudentRegistrationScreen: React.FC<Props> = ({ navigation }) => {
     setError(null);
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     const required = [
       fullName,
       studentId,
@@ -54,6 +59,29 @@ export const StudentRegistrationScreen: React.FC<Props> = ({ navigation }) => {
       school: school.trim(),
       guardianContact: guardianContact.trim(),
     });
+
+    if (!isOffline) {
+      setSubmitting(true);
+      const res = await authService.registerStudentUser({
+        fullName,
+        studentId,
+        classSection,
+        school,
+        guardianContact,
+        password,
+      });
+      setSubmitting(false);
+      if (res.ok) {
+        setAuthenticatedUser({
+          uid: res.profile.uid,
+          identifier: res.profile.fullName,
+          role: 'student',
+          status: res.profile.status,
+          schoolId: res.profile.schoolId,
+        });
+      }
+    }
+
     // Student-only Pre-Info onboarding questions (P1–P4)
     navigation.navigate('StudentPreInfoDuration');
   };
@@ -66,8 +94,9 @@ export const StudentRegistrationScreen: React.FC<Props> = ({ navigation }) => {
       footer={
         <PrimaryButton
           testID="student-reg-submit-btn"
-          label={t('registration.student.submit')}
-          onPress={handleSubmit}
+          label={submitting ? t('common.loading') : t('registration.student.submit')}
+          disabled={submitting}
+          onPress={() => void handleSubmit()}
         />
       }
     >

@@ -7,13 +7,14 @@ import { colors, radii, spacing } from '../theme/tokens';
 import { BerryHeaderLayout } from '../components/BerryHeaderLayout';
 import { FormInput } from '../components/FormInput';
 import { PrimaryButton } from '../components/PrimaryButton';
+import { authService } from '../services/authService';
 import { useAppStore } from '../store/useAppStore';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'TeacherRegistration'>;
 
 export const TeacherRegistrationScreen: React.FC<Props> = ({ navigation }) => {
   const { t } = useTranslation();
-  const loginDemoUser = useAppStore((s) => s.loginDemoUser);
+  const setAuthenticatedUser = useAppStore((s) => s.setAuthenticatedUser);
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -21,6 +22,7 @@ export const TeacherRegistrationScreen: React.FC<Props> = ({ navigation }) => {
   const [teacherId, setTeacherId] = useState('');
   const [school, setSchool] = useState('');
   const [password, setPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const fillDemo = () => {
@@ -33,18 +35,51 @@ export const TeacherRegistrationScreen: React.FC<Props> = ({ navigation }) => {
     setError(null);
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     const required = [fullName, email, mobile, teacherId, school, password];
     if (required.some((v) => !v.trim())) {
       setError(t('registration.validationRequired'));
       return;
     }
     setError(null);
-    const identifier = email.trim() || mobile.trim();
-    loginDemoUser(identifier, 'teacher');
+    setSubmitting(true);
+    const res = await authService.registerStaffUser({
+      role: 'teacher',
+      fullName,
+      email,
+      mobile,
+      staffId: teacherId,
+      schoolOrOrg: school,
+      password,
+    });
+    setSubmitting(false);
+
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
+
+    setAuthenticatedUser({
+      uid: res.profile.uid,
+      identifier: res.profile.email,
+      role: 'teacher',
+      status: res.profile.status,
+      schoolId: res.profile.schoolId,
+    });
+
     navigation.reset({
       index: 0,
-      routes: [{ name: 'TeacherTabs' }],
+      routes: [
+        {
+          name: 'PendingApproval',
+          params: {
+            uid: res.profile.uid,
+            email: res.profile.email,
+            role: 'teacher',
+            offlineCreated: res.source === 'offline_cache',
+          },
+        },
+      ],
     });
   };
 
@@ -56,8 +91,9 @@ export const TeacherRegistrationScreen: React.FC<Props> = ({ navigation }) => {
       footer={
         <PrimaryButton
           testID="teacher-reg-submit-btn"
-          label={t('registration.teacher.submit')}
-          onPress={handleSubmit}
+          label={submitting ? t('common.loading') : t('registration.teacher.submit')}
+          disabled={submitting}
+          onPress={() => void handleSubmit()}
         />
       }
     >
