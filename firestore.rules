@@ -1,0 +1,86 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function currentUserDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isActiveUser() {
+      return isSignedIn() && currentUserDoc().status == 'active';
+    }
+
+    function isAdmin() {
+      return isActiveUser() && currentUserDoc().role == 'admin';
+    }
+ 
+    function canAccessSchool(schoolId) {
+      return isAdmin() || (
+        isActiveUser() && (
+          currentUserDoc().schoolId == schoolId ||
+          (currentUserDoc().assignedSchools != null && schoolId in currentUserDoc().assignedSchools)
+        )
+      );
+    }
+
+    // User profile & Admin approval gate
+    match /users/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+
+      // Self-registration: Teacher & Healthcare Worker must start as 'pending';
+      // Students (if self-registration enabled) start 'active' without staff privileges.
+      allow create: if isSignedIn() && request.auth.uid == uid && (
+        (request.resource.data.role in ['teacher', 'healthcare_worker'] &&
+         request.resource.data.status == 'pending') ||
+        (request.resource.data.role == 'student' &&
+         request.resource.data.status == 'active')
+      );
+
+      // Only Admins can approve/block users or assign schoolId / assignedClasses / assignedSchools
+      allow update: if isAdmin();
+      allow delete: if false;
+    }
+
+    // School-scoped clinical records
+    match /schools/{schoolId} {
+      allow read: if canAccessSchool(schoolId);
+
+      match /students/{studentUuid} {
+        allow read, create, update: if canAccessSchool(schoolId) &&
+          currentUserDoc().role in ['teacher', 'healthcare_worker', 'admin'];
+        allow delete: if false;
+      }
+
+      match /menstrual_baselines/{baselineId} {
+        allow read, create: if canAccessSchool(schoolId) || (
+          isActiveUser() && currentUserDoc().role == 'student'
+        );
+        allow update, delete: if false;
+      }
+
+      // Append-only clinical screenings
+      match /screenings/{screeningUuid} {
+        allow read, create: if canAccessSchool(schoolId) &&
+          currentUserDoc().role in ['teacher', 'healthcare_worker', 'admin'];
+        allow update, delete: if false;
+      }
+
+      // Follow-up tasks & notes
+      match /followups/{followupUuid} {
+        allow read, create, update: if canAccessSchool(schoolId) &&
+          currentUserDoc().role in ['teacher', 'healthcare_worker', 'admin'];
+        allow delete: if false;
+      }
+
+      match /reports/{reportId} {
+        allow read, create: if canAccessSchool(schoolId) &&
+          currentUserDoc().role in ['teacher', 'healthcare_worker', 'admin'];
+        allow update, delete: if false;
+      }
+    }
+  }
+}
