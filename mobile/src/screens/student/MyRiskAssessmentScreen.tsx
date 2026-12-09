@@ -1,42 +1,67 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import type { RiskLevel } from '../../types/navigation';
 import { colors, radii, spacing } from '../../theme/tokens';
 import { BerryHeaderLayout } from '../../components/BerryHeaderLayout';
 import { RiskBadge } from '../../components/RiskBadge';
-
-const HISTORY: Array<{ date: string; level: RiskLevel }> = [
-  { date: '05 Dec 2026', level: 'Medium' },
-  { date: '04 Sep 2026', level: 'Medium' },
-  { date: '10 Jun 2026', level: 'Low' },
-];
+import { useAppStore } from '../../store/useAppStore';
+import { useClinicalStore } from '../../store/useClinicalStore';
+import { usePreInfoStore } from '../../store/usePreInfoStore';
 
 export const MyRiskAssessmentScreen: React.FC = () => {
   const navigation = useNavigation();
+  const activeUser = useAppStore((s) => s.activeUser);
+  const studentDraft = usePreInfoStore((s) => s.studentDraft);
+  const students = useClinicalStore((s) => s.students);
+
+  const matched = students.find(
+    (s) =>
+      (studentDraft?.studentId && s.externalId === studentDraft.studentId) ||
+      (activeUser?.identifier &&
+        s.name.toLowerCase() === activeUser.identifier.toLowerCase()),
+  );
 
   return (
     <BerryHeaderLayout
       title="My Risk Assessment"
-      subtitle="Latest screening | 05 Dec 2026"
+      subtitle={
+        matched
+          ? `Latest screening | ${matched.screenedOn}`
+          : 'No screening recorded yet'
+      }
       onBack={() => navigation.goBack()}
     >
       <View style={styles.resultCard}>
         <Text style={styles.sectionLabel}>Your result</Text>
-        <RiskBadge level="Medium" suffix=" Risk" />
-        <Text style={styles.advisory}>
-          Extra monitoring is advised. Speak to your teacher or health worker.
-        </Text>
+        {matched ? (
+          <>
+            <RiskBadge level={matched.riskLevel} suffix=" Risk" />
+            <Text style={styles.advisory}>
+              {matched.riskLevel === 'High'
+                ? 'Priority follow-up is advised. Please consult your teacher or PHC health worker.'
+                : matched.riskLevel === 'Medium'
+                  ? 'Extra monitoring is advised. Speak to your teacher or health worker.'
+                  : 'Low preliminary risk. Keep tracking your cycles and iron-rich meals.'}
+            </Text>
+          </>
+        ) : (
+          <Text style={styles.advisory}>
+            No health screening has been logged yet. Ask your school teacher to
+            complete a screening or sync existing school records.
+          </Text>
+        )}
       </View>
 
       <View style={styles.historyCard}>
         <Text style={styles.cardTitle}>History</Text>
-        {HISTORY.map((item) => (
-          <View key={item.date} style={styles.historyRow}>
-            <Text style={styles.historyDate}>{item.date}</Text>
-            <RiskBadge level={item.level} />
+        {matched ? (
+          <View style={styles.historyRow}>
+            <Text style={styles.historyDate}>{matched.screenedOn}</Text>
+            <RiskBadge level={matched.riskLevel} />
           </View>
-        ))}
+        ) : (
+          <Text style={styles.advisory}>No past screenings available.</Text>
+        )}
       </View>
 
       <View style={styles.guidanceCard}>

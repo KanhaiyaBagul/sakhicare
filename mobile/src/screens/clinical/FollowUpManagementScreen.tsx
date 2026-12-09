@@ -49,7 +49,7 @@ export const FollowUpManagementScreen: React.FC = () => {
   return (
     <BerryHeaderLayout
       title="Follow-up Management"
-      subtitle={`${pendingCount + 6} pending`}
+      subtitle={`${pendingCount} pending`}
       onBack={() => navigation.goBack()}
     >
       <View style={styles.tabsRow}>

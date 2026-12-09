@@ -53,7 +53,7 @@ export const ManageStudentsScreen: React.FC = () => {
     <View style={styles.root}>
       <BerryHeaderLayout
         title="Manage Students"
-        subtitle={`${117 + students.length} registered${
+        subtitle={`${students.length} registered${
           route.params?.schoolFilter ? ` • ${route.params.schoolFilter}` : ''
         }`}
         onBack={() => navigation.goBack()}
@@ -98,6 +98,13 @@ export const ManageStudentsScreen: React.FC = () => {
           keyExtractor={(item) => item.id}
           scrollEnabled={false}
           contentContainerStyle={styles.list}
+          ListEmptyComponent={
+            <View style={styles.emptyCard}>
+              <Text style={styles.emptyText}>
+                No students registered yet. Tap + to add a student.
+              </Text>
+            </View>
+          }
           renderItem={({ item }) => (
             <Pressable
               testID={`student-row-${item.id}`}
@@ -141,6 +148,19 @@ export const ManageStudentsScreen: React.FC = () => {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+  },
+  emptyCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.xl,
+    alignItems: 'center',
+  },
+  emptyText: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    textAlign: 'center',
   },
   searchBox: {
     minHeight: touchTargets.minHeight - 4,

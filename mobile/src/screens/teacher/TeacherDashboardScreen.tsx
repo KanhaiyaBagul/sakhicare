@@ -17,28 +17,37 @@ import { colors, radii, spacing } from '../../theme/tokens';
 import { OfflineTopBar } from '../../components/OfflineTopBar';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { StatTile } from '../../components/StatTile';
+import { useAppStore } from '../../store/useAppStore';
 import { useClinicalStore } from '../../store/useClinicalStore';
 
 export const TeacherDashboardScreen: React.FC = () => {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const activeUser = useAppStore((s) => s.activeUser);
   const students = useClinicalStore((s) => s.students);
   const followUps = useClinicalStore((s) => s.followUps);
   const pendingSyncItems = useClinicalStore((s) => s.pendingSyncItems);
   const lastSyncLabel = useClinicalStore((s) => s.lastSyncLabel);
   const resetWizardDraft = useClinicalStore((s) => s.resetWizardDraft);
 
-  const extraStudents = Math.max(0, students.length - 9);
-  const totalStudents = 126 + extraStudents;
-  const screenedCount = 98 + extraStudents;
-  const lowCount = 59 + students.filter((s) => s.riskLevel === 'Low').length;
-  const medCount = 22 + students.filter((s) => s.riskLevel === 'Medium').length;
-  const highCount = 8 + students.filter((s) => s.riskLevel === 'High').length;
-  const pendingFollowUps =
-    5 + followUps.filter((f) => f.status !== 'Completed').length;
+  const totalStudents = students.length;
+  const screenedCount = students.length;
+  const lowCount = students.filter((s) => s.riskLevel === 'Low').length;
+  const medCount = students.filter((s) => s.riskLevel === 'Medium').length;
+  const highCount = students.filter((s) => s.riskLevel === 'High').length;
+  const pendingFollowUps = followUps.filter(
+    (f) => f.status !== 'Completed',
+  ).length;
 
   const firstHighRisk =
     students.find((s) => s.riskLevel === 'High') ?? students[0];
+  const displayName = activeUser?.identifier ?? 'Teacher';
+  const initials = displayName
+    .split(/[\s@.]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('') || 'T';
 
   const handleAddNewStudent = () => {
     resetWizardDraft();
@@ -51,11 +60,13 @@ export const TeacherDashboardScreen: React.FC = () => {
         <OfflineTopBar variant="berry" />
         <View style={styles.profileRow}>
           <View style={styles.profileText}>
-            <Text style={styles.greeting}>Good morning, Priya Deshmukh</Text>
-            <Text style={styles.subGreeting}>Class 8-B, 9-A | Teacher</Text>
+            <Text style={styles.greeting}>Good morning, {displayName}</Text>
+            <Text style={styles.subGreeting}>
+              {activeUser?.schoolId ?? 'School not assigned'} | Teacher
+            </Text>
           </View>
           <View style={styles.avatar}>
-            <Text style={styles.avatarText}>PD</Text>
+            <Text style={styles.avatarText}>{initials}</Text>
           </View>
         </View>
       </View>
@@ -130,11 +141,15 @@ export const TeacherDashboardScreen: React.FC = () => {
           <Pressable
             testID="quick-risk-assessment"
             style={styles.quickCard}
-            onPress={() =>
-              navigation.navigate('AIRiskAssessment', {
-                studentId: firstHighRisk.id,
-              })
-            }
+            onPress={() => {
+              if (firstHighRisk) {
+                navigation.navigate('AIRiskAssessment', {
+                  studentId: firstHighRisk.id,
+                });
+              } else {
+                navigation.navigate('ManageStudents');
+              }
+            }}
           >
             <Activity size={20} color={colors.primary} />
             <Text style={styles.quickLabel}>Risk assessment</Text>
@@ -168,7 +183,7 @@ export const TeacherDashboardScreen: React.FC = () => {
           <View style={styles.flex}>
             <Text style={styles.trackingTitle}>Menstrual Tracking</Text>
             <Text style={styles.trackingSub}>
-              Class 8-B cycle regularity & recent entries
+              Cycle regularity & recent entries
             </Text>
           </View>
           <Plus size={16} color={colors.primaryDark} />

@@ -1,10 +1,6 @@
 import type { RiskLevel } from '../../types/navigation';
 import { getDatabase } from '../database';
 import {
-  INITIAL_FOLLOWUPS,
-  INITIAL_REPORTS,
-  INITIAL_STUDENTS,
-  INITIAL_USERS,
   type AccountStatus,
   type DietaryHabit,
   type FollowUpItem,
@@ -67,163 +63,10 @@ function safeParseArray(json: string | null): string[] {
 }
 
 export const clinicalRepo = {
-  /**
-   * Seeds initial demo records into SQLite once when the students table is empty.
-   */
-  async seedIfEmpty(dbOverride?: SQLiteAdapter): Promise<void> {
-    const db = dbOverride ?? (await getDatabase());
-    const countRow = await db.getFirstAsync<{ count: number }>(
-      'SELECT COUNT(*) as count FROM students',
-    );
-    if ((countRow?.count ?? 0) > 0) {
-      return;
-    }
-
-    const timestamp = nowIsoUtc();
-
-    await db.withTransactionAsync(async () => {
-      for (const s of INITIAL_STUDENTS) {
-        await db.runAsync(
-          `INSERT INTO students (
-            id, external_id, full_name, age, class_section, school_name, guardian_contact, created_by, updated_at, sync_status
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'synced')`,
-          s.id,
-          s.externalId,
-          s.name,
-          s.age,
-          s.classSection,
-          s.school,
-          s.guardianContact,
-          'seed',
-          timestamp,
-        );
-
-        await db.runAsync(
-          `INSERT INTO menstrual_baselines (
-            id, student_id, menarche_started, period_duration_days, period_duration_is_default,
-            cycle_length_days, cycle_length_is_default, lmp_date, lmp_unknown,
-            flow, irregular_periods, menstrual_symptoms_json, updated_at, sync_status
-          ) VALUES (?, ?, 1, ?, 0, ?, 0, ?, 0, ?, ?, ?, ?, 'synced')`,
-          generateUuidV4(),
-          s.id,
-          s.periodDurationDays,
-          s.cycleLengthDays,
-          s.lastPeriodDate,
-          s.flow,
-          s.irregularPeriods ? 1 : 0,
-          JSON.stringify(s.menstrualSymptoms),
-          timestamp,
-        );
-
-        await db.runAsync(
-          `INSERT INTO screenings (
-            id, student_id, reported_symptoms_json, medical_history, hemoglobin,
-            dietary_habit, iron_intake, nutritional_patterns, lifestyle_notes,
-            risk_level, contributing_factors_json, screened_on, updated_at, sync_status
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'synced')`,
-          generateUuidV4(),
-          s.id,
-          JSON.stringify(s.reportedSymptoms),
-          s.medicalHistory,
-          s.hemoglobin,
-          s.dietaryHabit,
-          s.ironIntake,
-          s.nutritionalPatterns,
-          s.lifestyleNotes,
-          s.riskLevel,
-          JSON.stringify(s.contributingFactors),
-          s.screenedOn,
-          timestamp,
-        );
-      }
-
-      for (const fu of INITIAL_FOLLOWUPS) {
-        await db.runAsync(
-          `INSERT INTO followups (
-            id, student_id, student_name, risk_level, action, due_date, status, notes_json, updated_at, sync_status
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'synced')`,
-          fu.id,
-          fu.studentId,
-          fu.studentName,
-          fu.riskLevel,
-          fu.action,
-          fu.dueDate,
-          fu.status,
-          JSON.stringify(fu.notes),
-          timestamp,
-        );
-      }
-
-      for (const rep of INITIAL_REPORTS) {
-        await db.runAsync(
-          `INSERT INTO health_reports (
-            id, title, subtitle, student_id, risk_level, created_at, summary_text, updated_at, sync_status
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'synced')`,
-          rep.id,
-          rep.title,
-          rep.subtitle,
-          rep.studentId ?? null,
-          rep.riskLevel ?? null,
-          rep.createdAt,
-          rep.summaryText,
-          timestamp,
-        );
-      }
-
-      for (const u of INITIAL_USERS) {
-        await db.runAsync(
-          `INSERT INTO managed_users (
-            id, name, role, assignment, status, updated_at, sync_status
-          ) VALUES (?, ?, ?, ?, ?, ?, 'synced')`,
-          u.id,
-          u.name,
-          u.role,
-          u.assignment,
-          u.status,
-          timestamp,
-        );
-      }
-
-      // Seed initial pending outbox items matching the offline-first queue preview
-      const initialOutbox = [
-        {
-          entityType: 'students',
-          entityId: INITIAL_STUDENTS[5].id,
-          label: 'New student: Isha Pawar',
-        },
-        {
-          entityType: 'screenings',
-          entityId: INITIAL_STUDENTS[0].id,
-          label: 'Health record: A. Patil',
-        },
-        {
-          entityType: 'followups',
-          entityId: INITIAL_FOLLOWUPS[2].id,
-          label: 'Follow-up note: S. Jadhav',
-        },
-      ];
-
-      for (const item of initialOutbox) {
-        await db.runAsync(
-          `INSERT INTO sync_outbox (
-            id, entity_type, entity_id, operation, payload_json, sync_status, attempts, last_error, created_at, updated_at
-          ) VALUES (?, ?, ?, 'upsert', ?, 'pending', 0, NULL, ?, ?)`,
-          generateUuidV4(),
-          item.entityType,
-          item.entityId,
-          JSON.stringify({ summary: item.label }),
-          timestamp,
-          timestamp,
-        );
-      }
-    });
-  },
-
   async loadClinicalSnapshot(
     dbOverride?: SQLiteAdapter,
   ): Promise<ClinicalSnapshot> {
     const db = dbOverride ?? (await getDatabase());
-    await clinicalRepo.seedIfEmpty(db);
 
     const joinedStudents = await db.getAllAsync<RawJoinedStudentRow>(
       `SELECT
@@ -394,7 +237,7 @@ export const clinicalRepo = {
       reports,
       managedUsers,
       pendingSyncItems,
-      syncedCount: 119 + (syncedRow?.count ?? 0),
+      syncedCount: syncedRow?.count ?? 0,
       lastSyncLabel,
     };
   },
@@ -693,6 +536,53 @@ export const clinicalRepo = {
         auditAction: 'admin_user_updated',
       });
     });
+  },
+
+  /**
+   * Upserts remote Teacher & Healthcare Worker accounts fetched by Admin from
+   * Firestore `/users`, preserving any locally queued pending outbox edits.
+   */
+  async upsertManagedUsersFromRemote(
+    remoteUsers: ManagedUser[],
+    dbOverride?: SQLiteAdapter,
+  ): Promise<number> {
+    const db = dbOverride ?? (await getDatabase());
+    const timestamp = nowIsoUtc();
+    let count = 0;
+
+    await db.withTransactionAsync(async () => {
+      for (const user of remoteUsers) {
+        const pendingLocal = await db.getFirstAsync<{ id: string }>(
+          `SELECT id FROM sync_outbox
+           WHERE entity_type = 'managed_users' AND entity_id = ? AND sync_status IN ('pending', 'error')`,
+          user.id,
+        );
+        if (pendingLocal) {
+          continue;
+        }
+        await db.runAsync(
+          `INSERT INTO managed_users (
+            id, name, role, assignment, status, updated_at, sync_status
+          ) VALUES (?, ?, ?, ?, ?, ?, 'synced')
+          ON CONFLICT(id) DO UPDATE SET
+            name = excluded.name,
+            role = excluded.role,
+            assignment = excluded.assignment,
+            status = excluded.status,
+            updated_at = excluded.updated_at,
+            sync_status = 'synced'`,
+          user.id,
+          user.name,
+          user.role,
+          user.assignment,
+          user.status,
+          timestamp,
+        );
+        count += 1;
+      }
+    });
+
+    return count;
   },
 
   async getPendingOutboxRows(

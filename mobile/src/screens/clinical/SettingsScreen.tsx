@@ -3,37 +3,27 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ChevronRight } from 'lucide-react-native';
-import type { RootStackParamList, UserRole } from '../../types/navigation';
+import type { RootStackParamList } from '../../types/navigation';
 import { colors, radii, spacing } from '../../theme/tokens';
 import { BerryHeaderLayout } from '../../components/BerryHeaderLayout';
 import { PrimaryButton } from '../../components/PrimaryButton';
+import { authService } from '../../services/authService';
 import { useAppStore } from '../../store/useAppStore';
-
-const ROLE_SWITCH_OPTIONS: Array<{
-  role: UserRole;
-  label: string;
-  route: 'TeacherTabs' | 'HealthcareTabs' | 'StudentTabs' | 'AdminTabs';
-}> = [
-  { role: 'teacher', label: 'Teacher', route: 'TeacherTabs' },
-  { role: 'healthcare_worker', label: 'Health Worker', route: 'HealthcareTabs' },
-  { role: 'student', label: 'Student', route: 'StudentTabs' },
-  { role: 'admin', label: 'Admin', route: 'AdminTabs' },
-];
 
 export const SettingsScreen: React.FC = () => {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const language = useAppStore((s) => s.language);
   const activeUser = useAppStore((s) => s.activeUser);
-  const loginDemoUser = useAppStore((s) => s.loginDemoUser);
-  const logoutDemoUser = useAppStore((s) => s.logoutDemoUser);
+  const logoutUser = useAppStore((s) => s.logoutUser);
   const [infoToast, setInfoToast] = useState<string | null>(null);
 
   const langDisplay =
     language === 'hi' ? 'हिन्दी' : language === 'mr' ? 'मराठी' : 'English';
 
-  const handleLogout = () => {
-    logoutDemoUser();
+  const handleLogout = async () => {
+    await authService.logout();
+    logoutUser();
     navigation.reset({
       index: 0,
       routes: [{ name: 'Welcome' }],
@@ -43,14 +33,14 @@ export const SettingsScreen: React.FC = () => {
   return (
     <BerryHeaderLayout
       title="Settings"
-      subtitle={activeUser?.identifier ?? 'Priya Deshmukh'}
+      subtitle={activeUser?.identifier ?? 'SakhiCare Account'}
       onBack={() => navigation.goBack()}
       footer={
         <PrimaryButton
           testID="settings-logout-btn"
           label="Logout"
           variant="outlined"
-          onPress={handleLogout}
+          onPress={() => void handleLogout()}
         />
       }
     >
@@ -120,7 +110,7 @@ export const SettingsScreen: React.FC = () => {
 
         <Pressable
           style={[styles.row, styles.rowLast]}
-          onPress={() => setInfoToast('SakhiCare Version 1.0 • Offline Preview')}
+          onPress={() => setInfoToast('SakhiCare Version 1.0')}
         >
           <Text style={styles.rowLabel}>About SakhiCare</Text>
           <View style={styles.rowRight}>
@@ -135,35 +125,6 @@ export const SettingsScreen: React.FC = () => {
           <Text style={styles.toastText}>{infoToast}</Text>
         </View>
       ) : null}
-
-      <View style={styles.switchCard}>
-        <Text style={styles.switchTitle}>Switch Role (Demo Redirection)</Text>
-        <View style={styles.chipsRow}>
-          {ROLE_SWITCH_OPTIONS.map((item) => {
-            const active = activeUser?.role === item.role;
-            return (
-              <Pressable
-                key={item.role}
-                testID={`settings-switch-${item.role}`}
-                onPress={() => {
-                  loginDemoUser(`${item.role}@school.in`, item.role);
-                  navigation.reset({
-                    index: 0,
-                    routes: [{ name: item.route }],
-                  });
-                }}
-                style={[styles.chip, active && styles.chipActive]}
-              >
-                <Text
-                  style={[styles.chipText, active && styles.chipTextActive]}
-                >
-                  {item.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
     </BerryHeaderLayout>
   );
 };
@@ -214,43 +175,5 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.primaryDark,
     textAlign: 'center',
-  },
-  switchCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md + 2,
-    gap: spacing.sm,
-  },
-  switchTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.textSecondary,
-  },
-  chipsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  chip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: 7,
-    borderRadius: radii.pill,
-    backgroundColor: colors.surfaceTinted,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  chipActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  chipText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.primaryDark,
-  },
-  chipTextActive: {
-    color: colors.textOnPrimary,
   },
 });

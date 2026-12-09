@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../types/navigation';
@@ -30,17 +30,6 @@ export const HealthcareRegistrationScreen: React.FC<Props> = ({
   const [confirmPassword, setConfirmPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const fillDemo = () => {
-    setFullName('Dr. R. Kale');
-    setEmail('rkale@phc.gov.in');
-    setMobile('+91 9823012322');
-    setWorkerId('HW-1084');
-    setOrganization('PHC Karjat');
-    setPassword('demo1234');
-    setConfirmPassword('demo1234');
-    setError(null);
-  };
 
   const handleSubmit = async () => {
     const required = [
@@ -116,16 +105,6 @@ export const HealthcareRegistrationScreen: React.FC<Props> = ({
         />
       }
     >
-      <View style={styles.topActionRow}>
-        <Pressable
-          testID="healthcare-reg-demo-btn"
-          onPress={fillDemo}
-          style={styles.demoLinkPill}
-        >
-          <Text style={styles.demoLinkText}>{t('registration.fillDemo')}</Text>
-        </Pressable>
-      </View>
-
       <FormInput
         testID="healthcare-full-name"
         label={t('registration.healthcare.fullNameLabel')}
@@ -197,23 +176,6 @@ export const HealthcareRegistrationScreen: React.FC<Props> = ({
 };
 
 const styles = StyleSheet.create({
-  topActionRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-  },
-  demoLinkPill: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-    borderRadius: radii.pill,
-    backgroundColor: colors.surfaceBadge,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-  },
-  demoLinkText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.primaryDark,
-  },
   errorBox: {
     backgroundColor: colors.dangerBg,
     borderRadius: radii.md,

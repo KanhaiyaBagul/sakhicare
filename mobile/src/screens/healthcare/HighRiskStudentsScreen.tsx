@@ -27,7 +27,7 @@ export const HighRiskStudentsScreen: React.FC = () => {
   return (
     <BerryHeaderLayout
       title="High-Risk Students"
-      subtitle="13 need review"
+      subtitle={`${filtered.length} need review`}
       onBack={() => navigation.goBack()}
     >
       <View style={styles.filterRow}>
@@ -48,44 +48,52 @@ export const HighRiskStudentsScreen: React.FC = () => {
       </View>
 
       <View style={styles.list}>
-        {filtered.map((student) => (
-          <View key={student.id} style={styles.card}>
-            <View style={styles.rowTop}>
-              <View style={styles.avatar}>
-                <Text style={styles.avatarText}>{student.name[0]}</Text>
-              </View>
-              <View style={styles.flex}>
-                <Text style={styles.name}>{student.name}</Text>
-                <Text style={styles.meta}>
-                  {student.school} | {student.classSection}
-                </Text>
-              </View>
-              <RiskBadge level={student.riskLevel} />
-            </View>
-
-            <View style={styles.btnRow}>
-              <Pressable
-                style={styles.updateBtn}
-                onPress={() => {
-                  addFollowUpForStudent(student.id);
-                  navigation.navigate('FollowUpManagement');
-                }}
-              >
-                <Text style={styles.updateBtnText}>Update follow-up</Text>
-              </Pressable>
-              <Pressable
-                style={styles.recordBtn}
-                onPress={() =>
-                  navigation.navigate('StudentHealthRecord', {
-                    studentId: student.id,
-                  })
-                }
-              >
-                <Text style={styles.recordBtnText}>View record</Text>
-              </Pressable>
-            </View>
+        {filtered.length === 0 ? (
+          <View style={styles.card}>
+            <Text style={styles.meta}>
+              No {tier.toLowerCase()}-risk students recorded yet.
+            </Text>
           </View>
-        ))}
+        ) : (
+          filtered.map((student) => (
+            <View key={student.id} style={styles.card}>
+              <View style={styles.rowTop}>
+                <View style={styles.avatar}>
+                  <Text style={styles.avatarText}>{student.name[0]}</Text>
+                </View>
+                <View style={styles.flex}>
+                  <Text style={styles.name}>{student.name}</Text>
+                  <Text style={styles.meta}>
+                    {student.school} | {student.classSection}
+                  </Text>
+                </View>
+                <RiskBadge level={student.riskLevel} />
+              </View>
+
+              <View style={styles.btnRow}>
+                <Pressable
+                  style={styles.updateBtn}
+                  onPress={() => {
+                    addFollowUpForStudent(student.id);
+                    navigation.navigate('FollowUpManagement');
+                  }}
+                >
+                  <Text style={styles.updateBtnText}>Update follow-up</Text>
+                </Pressable>
+                <Pressable
+                  style={styles.recordBtn}
+                  onPress={() =>
+                    navigation.navigate('StudentHealthRecord', {
+                      studentId: student.id,
+                    })
+                  }
+                >
+                  <Text style={styles.recordBtnText}>View record</Text>
+                </Pressable>
+              </View>
+            </View>
+          ))
+        )}
       </View>
     </BerryHeaderLayout>
   );

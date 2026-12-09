@@ -4,13 +4,7 @@ import { initDatabase } from '../db/database';
 import { clinicalRepo } from '../db/repositories/clinicalRepo';
 import { syncService } from '../services/syncService';
 import {
-  ASSIGNED_SCHOOLS,
   FAQ_ANSWERS,
-  INITIAL_FOLLOWUPS,
-  INITIAL_KNOW_MORE,
-  INITIAL_REPORTS,
-  INITIAL_STUDENTS,
-  INITIAL_USERS,
   type AssignedSchool,
   type DietaryHabit,
   type FollowUpItem,
@@ -64,13 +58,13 @@ export interface StudentWizardDraft {
 
 const DEFAULT_WIZARD_DRAFT: StudentWizardDraft = {
   name: '',
-  studentId: '1065',
-  age: '14',
-  className: '8',
-  section: 'B',
-  school: 'Z.P. High School',
+  studentId: '',
+  age: '',
+  className: '',
+  section: '',
+  school: '',
   guardianContact: '',
-  lastPeriodDate: '12 / 11 / 2026',
+  lastPeriodDate: '',
   cycleLengthDays: '28',
   periodDurationDays: '5',
   flow: 'Normal',
@@ -185,8 +179,12 @@ interface ClinicalState {
   markFollowUpDone: (followUpId: string) => void;
   addFollowUpNote: (followUpId: string, note: string) => void;
   generateReportForStudent: (studentId?: string) => HealthReportItem;
-  simulateSyncNow: () => void;
   askKnowMore: (question: string, isOffline: boolean) => void;
+  syncManagedUsersFromCloud: () => Promise<{
+    ok: boolean;
+    count: number;
+    message: string;
+  }>;
   approveUser: (userId: string) => void;
   toggleBlockUser: (userId: string) => void;
   assignUserScope: (userId: string, assignment: string) => void;
@@ -194,31 +192,39 @@ interface ClinicalState {
 
 export const useClinicalStore = create<ClinicalState>((set, get) => ({
   hydrated: false,
-  students: INITIAL_STUDENTS,
-  followUps: INITIAL_FOLLOWUPS,
-  reports: INITIAL_REPORTS,
-  pendingSyncItems: [
-    { id: 'sy-1', label: 'New student: Isha Pawar', status: 'Waiting' },
-    { id: 'sy-2', label: 'Health record: A. Patil', status: 'Waiting' },
-    { id: 'sy-3', label: 'Follow-up note: S. Jadhav', status: 'Waiting' },
-  ],
-  syncedCount: 119,
-  lastSyncLabel: 'today, 2 hours ago',
-  managedUsers: INITIAL_USERS,
-  assignedSchools: ASSIGNED_SCHOOLS,
-  knowMoreMessages: INITIAL_KNOW_MORE,
+  students: [],
+  followUps: [],
+  reports: [],
+  pendingSyncItems: [],
+  syncedCount: 0,
+  lastSyncLabel: 'never',
+  managedUsers: [],
+  assignedSchools: [],
+  knowMoreMessages: [],
   wizardDraft: { ...DEFAULT_WIZARD_DRAFT },
 
   hydrateFromDb: async () => {
     try {
       await initDatabase();
       const snapshot = await clinicalRepo.loadClinicalSnapshot();
+      const schoolMap = new Map<string, number>();
+      for (const st of snapshot.students) {
+        schoolMap.set(st.school, (schoolMap.get(st.school) ?? 0) + 1);
+      }
+      const derivedSchools: AssignedSchool[] = Array.from(
+        schoolMap.entries(),
+      ).map(([name, studentCount], idx) => ({
+        id: `sch-${idx + 1}`,
+        name,
+        studentCount,
+      }));
       set({
         hydrated: true,
         students: snapshot.students,
         followUps: snapshot.followUps,
         reports: snapshot.reports,
         managedUsers: snapshot.managedUsers,
+        assignedSchools: derivedSchools,
         pendingSyncItems: snapshot.pendingSyncItems,
         syncedCount: snapshot.syncedCount,
         lastSyncLabel: snapshot.lastSyncLabel,
@@ -237,7 +243,7 @@ export const useClinicalStore = create<ClinicalState>((set, get) => ({
     set((s) => ({
       wizardDraft: {
         ...DEFAULT_WIZARD_DRAFT,
-        studentId: String(1065 + s.students.length),
+        studentId: String(1001 + s.students.length),
       },
     })),
 
@@ -466,21 +472,10 @@ export const useClinicalStore = create<ClinicalState>((set, get) => ({
     return newReport;
   },
 
-  simulateSyncNow: () => {
-    set((state) => {
-      const waitingCount = state.pendingSyncItems.filter(
-        (i) => i.status === 'Waiting',
-      ).length;
-      return {
-        pendingSyncItems: [],
-        syncedCount: state.syncedCount + waitingCount,
-        lastSyncLabel: 'just now',
-      };
-    });
-
-    persistInBackground(async () => {
-      await clinicalRepo.markOutboxSynced();
-    });
+  syncManagedUsersFromCloud: async () => {
+    const res = await syncService.fetchRemoteUsersForAdmin();
+    await get().hydrateFromDb();
+    return res;
   },
 
   askKnowMore: (question, isOffline) => {

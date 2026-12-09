@@ -1,10 +1,17 @@
 import React from 'react';
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react-native';
+import * as Firestore from 'firebase/firestore';
+import NetInfo from '@react-native-community/netinfo';
 import App from '../App';
 import i18n from '../src/i18n';
+import { closeDatabase } from '../src/db/database';
 import { useAppStore } from '../src/store/useAppStore';
 import { usePreInfoStore } from '../src/store/usePreInfoStore';
 import { useClinicalStore } from '../src/store/useClinicalStore';
+
+const mockDocs = (
+  Firestore as unknown as { __mockDocs: Map<string, Record<string, unknown>> }
+).__mockDocs;
 
 async function navigateToRoleSelection(
   getByText: (text: string) => unknown,
@@ -20,28 +27,47 @@ async function navigateToRoleSelection(
   await waitFor(() => expect(getByText('Who are you?')).toBeTruthy());
 }
 
-describe('SakhiCare Full 30-Screen Frontend Flows', () => {
+describe('SakhiCare Full 30-Screen Flows (Zero Demo Shortcuts)', () => {
   beforeEach(async () => {
     jest.useFakeTimers();
+    mockDocs.clear();
+    await closeDatabase();
+    (NetInfo.fetch as jest.Mock).mockResolvedValue({
+      isConnected: true,
+      isInternetReachable: true,
+    });
     await act(async () => {
       await i18n.changeLanguage('en');
       useAppStore.setState({
         language: 'en',
         languageHydrated: false,
-        isOffline: true,
+        isOffline: false,
         selectedRegisterRole: 'teacher',
         activeUser: null,
       });
       usePreInfoStore.getState().resetPreInfo();
+      useClinicalStore.setState({
+        hydrated: false,
+        students: [],
+        followUps: [],
+        reports: [],
+        managedUsers: [],
+        assignedSchools: [],
+        pendingSyncItems: [],
+        syncedCount: 0,
+        lastSyncLabel: 'never',
+      });
       useClinicalStore.getState().resetWizardDraft();
     });
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    cleanup();
     jest.useRealTimers();
+    await closeDatabase();
   });
 
-  it('routes Teacher Registration through Pending Approval gate into Teacher Dashboard and 4-step Add Student + Risk + Follow-up', async () => {
+  it('routes Teacher Registration through Pending Approval gate -> Admin approval -> Teacher Dashboard and Add Student + Risk + Follow-up', async () => {
     const { getByText, getByTestId } = await render(<App />);
 
     await navigateToRoleSelection(getByText, getByTestId);
@@ -49,18 +75,33 @@ describe('SakhiCare Full 30-Screen Frontend Flows', () => {
     await fireEvent.press(getByTestId('role-continue-btn'));
 
     await waitFor(() => expect(getByText('Teacher Registration')).toBeTruthy());
-    await fireEvent.press(getByTestId('teacher-reg-demo-btn'));
+    await fireEvent.changeText(getByTestId('teacher-full-name'), 'Priya Deshmukh');
+    await fireEvent.changeText(getByTestId('teacher-email'), 'priya@school.in');
+    await fireEvent.changeText(getByTestId('teacher-mobile'), '+91 9823012310');
+    await fireEvent.changeText(getByTestId('teacher-id'), 'T-2041');
+    await fireEvent.changeText(getByTestId('teacher-school'), 'Z.P. High School');
+    await fireEvent.changeText(getByTestId('teacher-password'), 'secret123');
     await fireEvent.press(getByTestId('teacher-reg-submit-btn'));
 
     // Admin Approval Gate
     await waitFor(() =>
       expect(getByText('Pending Admin Approval')).toBeTruthy(),
     );
-    await fireEvent.press(getByTestId('pending-demo-preview-btn'));
+
+    // Simulate Admin approving teacher in Firestore
+    const teacherDoc = mockDocs.get('users/uid-priya@school.in') ?? {};
+    mockDocs.set('users/uid-priya@school.in', {
+      ...teacherDoc,
+      status: 'active',
+      schoolId: 'zp-high-school',
+      assignedClasses: ['8-B', '9-A'],
+    });
+
+    await fireEvent.press(getByTestId('pending-check-status-btn'));
 
     // Screen 9: Teacher Dashboard
     await waitFor(() =>
-      expect(getByText('Good morning, Priya Deshmukh')).toBeTruthy(),
+      expect(getByText('Good morning, priya@school.in')).toBeTruthy(),
     );
 
     // Screens 11-14: Add Student 4-Step Wizard
@@ -106,7 +147,7 @@ describe('SakhiCare Full 30-Screen Frontend Flows', () => {
     );
   });
 
-  it('routes Healthcare Registration through Pending Approval into Healthcare Dashboard and High-Risk queue', async () => {
+  it('routes Healthcare Registration through Pending Approval -> Admin activation -> Healthcare Dashboard and High-Risk queue', async () => {
     const { getByText, getByTestId } = await render(<App />);
 
     await navigateToRoleSelection(getByText, getByTestId);
@@ -116,13 +157,30 @@ describe('SakhiCare Full 30-Screen Frontend Flows', () => {
     await waitFor(() =>
       expect(getByText('Healthcare Worker Registration')).toBeTruthy(),
     );
-    await fireEvent.press(getByTestId('healthcare-reg-demo-btn'));
+    await fireEvent.changeText(getByTestId('healthcare-full-name'), 'Dr. R. Kale');
+    await fireEvent.changeText(getByTestId('healthcare-email'), 'rkale@phc.gov.in');
+    await fireEvent.changeText(getByTestId('healthcare-mobile'), '+91 9823012322');
+    await fireEvent.changeText(getByTestId('healthcare-worker-id'), 'HW-1084');
+    await fireEvent.changeText(getByTestId('healthcare-organization'), 'PHC Karjat');
+    await fireEvent.changeText(getByTestId('healthcare-password'), 'secret123');
+    await fireEvent.changeText(
+      getByTestId('healthcare-confirm-password'),
+      'secret123',
+    );
     await fireEvent.press(getByTestId('healthcare-reg-submit-btn'));
 
     await waitFor(() =>
       expect(getByText('Pending Admin Approval')).toBeTruthy(),
     );
-    await fireEvent.press(getByTestId('pending-demo-preview-btn'));
+
+    const hcwDoc = mockDocs.get('users/uid-rkale@phc.gov.in') ?? {};
+    mockDocs.set('users/uid-rkale@phc.gov.in', {
+      ...hcwDoc,
+      status: 'active',
+      schoolId: 'phc-karjat',
+      assignedSchools: ['PHC Karjat'],
+    });
+    await fireEvent.press(getByTestId('pending-check-status-btn'));
 
     // Screen 26: Healthcare Dashboard -> Screen 27: High-Risk Students
     await waitFor(() =>
@@ -140,7 +198,15 @@ describe('SakhiCare Full 30-Screen Frontend Flows', () => {
     await fireEvent.press(getByTestId('role-continue-btn'));
 
     await waitFor(() => expect(getByText('Student Registration')).toBeTruthy());
-    await fireEvent.press(getByTestId('student-reg-demo-btn'));
+    await fireEvent.changeText(getByTestId('student-full-name'), 'Ananya Patil');
+    await fireEvent.changeText(getByTestId('student-id'), '1042');
+    await fireEvent.changeText(getByTestId('student-class-section'), '8-B');
+    await fireEvent.changeText(getByTestId('student-school'), 'Z.P. High School');
+    await fireEvent.changeText(
+      getByTestId('student-guardian-contact'),
+      '+91 9823012345',
+    );
+    await fireEvent.changeText(getByTestId('student-password'), 'secret123');
     await fireEvent.press(getByTestId('student-reg-submit-btn'));
 
     await waitFor(() =>
@@ -164,7 +230,31 @@ describe('SakhiCare Full 30-Screen Frontend Flows', () => {
     ).toBeTruthy();
   });
 
-  it('supports Admin Demo Login -> Admin Dashboard -> User Management approval', async () => {
+  it('supports Firebase Admin Login -> Admin Dashboard -> live Firestore User Management approval', async () => {
+    mockDocs.set('users/uid-admin@sakhicare.in', {
+      uid: 'uid-admin@sakhicare.in',
+      email: 'admin@sakhicare.in',
+      fullName: 'SakhiCare Admin',
+      role: 'admin',
+      status: 'active',
+      schoolId: 'zp-high-school',
+      assignedClasses: [],
+      assignedSchools: [],
+      updatedAt: '2026-12-09T00:00:00.000Z',
+    });
+    mockDocs.set('users/uid-sunita', {
+      uid: 'uid-sunita',
+      email: 'sunita@school.in',
+      fullName: 'Sunita Bhosale',
+      role: 'teacher',
+      status: 'pending',
+      schoolId: null,
+      schoolName: 'Z.P. High School',
+      assignedClasses: [],
+      assignedSchools: [],
+      updatedAt: '2026-12-09T00:00:00.000Z',
+    });
+
     const { getByText, getByTestId } = await render(<App />);
 
     await fireEvent.press(getByTestId('splash-container'));
@@ -174,15 +264,22 @@ describe('SakhiCare Full 30-Screen Frontend Flows', () => {
     await fireEvent.press(getByTestId('welcome-login-btn'));
 
     await waitFor(() => expect(getByText('Welcome back')).toBeTruthy());
-    await fireEvent.press(getByTestId('demo-login-admin'));
+    await fireEvent.changeText(
+      getByTestId('login-identifier-input'),
+      'admin@sakhicare.in',
+    );
+    await fireEvent.changeText(getByTestId('login-password-input'), 'adminpass123');
+    await fireEvent.press(getByTestId('login-submit-btn'));
 
     // Screen 29: Admin Dashboard -> Screen 30: User Management
     await waitFor(() => expect(getByText('Admin Dashboard')).toBeTruthy());
     await fireEvent.press(getByTestId('admin-module-users'));
     await waitFor(() => expect(getByText('User Management')).toBeTruthy());
-    expect(getByText('Sunita Bhosale')).toBeTruthy();
+    await waitFor(() => expect(getByText('Sunita Bhosale')).toBeTruthy());
 
-    await fireEvent.press(getByTestId('approve-user-u-3'));
-    expect(getByText('Teacher | Z.P. High School (8-B)')).toBeTruthy();
+    await fireEvent.press(getByTestId('approve-user-uid-sunita'));
+    await waitFor(() =>
+      expect(getByText('Teacher | Z.P. High School (8-B)')).toBeTruthy(),
+    );
   });
 });

@@ -11,7 +11,7 @@ import { initDatabase } from '../db/database';
 import { clinicalRepo } from '../db/repositories/clinicalRepo';
 import { sessionRepo } from '../db/repositories/sessionRepo';
 import { settingsRepo } from '../db/repositories/settingsRepo';
-import type { ManagedUser } from '../db/seedData';
+import type { AccountStatus, ManagedUser } from '../db/seedData';
 import { nowIsoUtc, type SQLiteAdapter } from '../db/types';
 import { getFirebaseAuth, getFirebaseDb } from './firebase';
 
@@ -113,7 +113,7 @@ export const syncService = {
         pulled: 0,
         failed: 0,
         message:
-          'Offline demo session active. Sign in online with Firebase credentials to sync to Cloud Firestore.',
+          'Local session is not linked to Firebase Auth yet. Sign in online with Firebase credentials to sync.',
       };
     }
 
@@ -136,10 +136,31 @@ export const syncService = {
 
           if (row.entity_type === 'managed_users') {
             if (session.role === 'admin') {
+              const targetStatus = String(
+                payload.status ?? 'Pending',
+              ).toLowerCase();
+              const targetAssignment = String(payload.assignment ?? '');
+              const targetRole = String(payload.role ?? 'Teacher');
               await setDoc(
                 doc(firestore, 'users', row.entity_id),
                 {
-                  ...payload,
+                  status: targetStatus,
+                  schoolId:
+                    targetAssignment
+                      .toLowerCase()
+                      .replace(/[^a-z0-9]+/g, '-')
+                      .replace(/(^-|-$)/g, '') || 'zp-high-school',
+                  assignedClasses:
+                    targetRole === 'Teacher'
+                      ? targetAssignment
+                          .split(',')
+                          .map((s) => s.trim())
+                          .filter(Boolean)
+                      : [],
+                  assignedSchools:
+                    targetRole === 'Healthcare Worker' && targetAssignment
+                      ? [targetAssignment]
+                      : [],
                   updatedAt: row.updated_at,
                 },
                 { merge: true },
@@ -230,6 +251,13 @@ export const syncService = {
         db,
       );
 
+      if (session.role === 'admin') {
+        const remoteUsersRes = await this.fetchRemoteUsersForAdmin(db);
+        if (remoteUsersRes.ok) {
+          pulled += remoteUsersRes.count;
+        }
+      }
+
       const syncTs = nowIsoUtc();
       await settingsRepo.setSetting(KEY_LAST_PULL_AT, syncTs, db);
       await settingsRepo.setLastSyncLabel('just now', db);
@@ -258,25 +286,162 @@ export const syncService = {
     }
   },
 
-  async pushAdminUserApproval(user: ManagedUser): Promise<void> {
+  async pushAdminUserApproval(
+    user: ManagedUser,
+    dbOverride?: SQLiteAdapter,
+  ): Promise<void> {
+    try {
+      const net = await NetInfo.fetch();
+      if (!net.isConnected || net.isInternetReachable === false) {
+        return;
+      }
+      const auth = getFirebaseAuth();
+      if (!auth.currentUser) return;
+      const firestore = getFirebaseDb();
+      await setDoc(
+        doc(firestore, 'users', user.id),
+        {
+          status: user.status.toLowerCase(),
+          schoolId:
+            user.assignment
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, '-')
+              .replace(/(^-|-$)/g, '') || 'zp-high-school',
+          assignedClasses:
+            user.role === 'Teacher'
+              ? user.assignment
+                  .split(',')
+                  .map((s) => s.trim())
+                  .filter(Boolean)
+              : [],
+          assignedSchools:
+            user.role === 'Healthcare Worker' && user.assignment
+              ? [user.assignment]
+              : [],
+          updatedAt: nowIsoUtc(),
+        },
+        { merge: true },
+      );
+      if (dbOverride) {
+        await clinicalRepo.markOutboxRowSynced(
+          user.id,
+          'managed_users',
+          user.id,
+          dbOverride,
+        );
+      }
+    } catch {
+      // Queued in local sync_outbox; will retry on next syncOutboxWithFirestore()
+    }
+  },
+
+  /**
+   * Fetches all registered Teachers & Healthcare Workers from Firestore `/users`
+   * for the Admin User Management screen and persists them into SQLite.
+   */
+  async fetchRemoteUsersForAdmin(dbOverride?: SQLiteAdapter): Promise<{
+    ok: boolean;
+    count: number;
+    message: string;
+  }> {
+    const net = await NetInfo.fetch();
+    const online = Boolean(net.isConnected && net.isInternetReachable !== false);
+    if (!online) {
+      return {
+        ok: false,
+        count: 0,
+        message: 'Device is offline. Showing cached users from SQLite.',
+      };
+    }
+
+    const db = dbOverride ?? (await initDatabase());
+    const session = await sessionRepo.getActiveSession(db);
+    if (!session || session.role !== 'admin' || session.status !== 'active') {
+      return {
+        ok: false,
+        count: 0,
+        message: 'Active Admin Firebase session is required.',
+      };
+    }
+
     const auth = getFirebaseAuth();
-    if (!auth.currentUser) return;
-    const firestore = getFirebaseDb();
-    await setDoc(
-      doc(firestore, 'users', user.id),
-      {
-        status: user.status.toLowerCase(),
-        schoolId: user.assignment.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-        assignedClasses:
-          user.role === 'Teacher'
-            ? user.assignment.split(',').map((s) => s.trim())
-            : [],
-        assignedSchools:
-          user.role === 'Healthcare Worker' ? [user.assignment] : [],
-        updatedAt: nowIsoUtc(),
-      },
-      { merge: true },
-    );
+    if (
+      typeof (auth as unknown as { authStateReady?: () => Promise<void> })
+        .authStateReady === 'function'
+    ) {
+      await (
+        auth as unknown as { authStateReady: () => Promise<void> }
+      ).authStateReady();
+    }
+    if (!auth.currentUser) {
+      return {
+        ok: false,
+        count: 0,
+        message: 'Sign in online as Admin to fetch live Firestore users.',
+      };
+    }
+
+    try {
+      const firestore = getFirebaseDb();
+      const usersSnap = await getDocs(query(collection(firestore, 'users')));
+      const mapped: ManagedUser[] = [];
+
+      for (const snap of usersSnap.docs) {
+        const data = snap.data() as Record<string, unknown>;
+        const rawRole = String(data.role ?? '').toLowerCase();
+        if (rawRole !== 'teacher' && rawRole !== 'healthcare_worker') {
+          continue;
+        }
+        const rawStatus = String(data.status ?? 'pending').toLowerCase();
+        const status: AccountStatus =
+          rawStatus === 'active'
+            ? 'Active'
+            : rawStatus === 'blocked'
+              ? 'Blocked'
+              : 'Pending';
+
+        const classes = Array.isArray(data.assignedClasses)
+          ? data.assignedClasses.map(String).filter(Boolean)
+          : [];
+        const schools = Array.isArray(data.assignedSchools)
+          ? data.assignedSchools.map(String).filter(Boolean)
+          : [];
+        const assignment =
+          rawRole === 'teacher'
+            ? classes.join(', ') ||
+              String(data.schoolName ?? data.schoolId ?? 'Awaiting assignment')
+            : schools.join(', ') ||
+              String(data.organization ?? data.schoolId ?? 'Awaiting assignment');
+
+        mapped.push({
+          id: snap.id,
+          name: String(data.fullName ?? data.email ?? snap.id),
+          email: data.email ? String(data.email) : undefined,
+          role: rawRole === 'healthcare_worker' ? 'Healthcare Worker' : 'Teacher',
+          assignment,
+          schoolId: data.schoolId ? String(data.schoolId) : null,
+          status,
+        });
+      }
+
+      const upserted = await clinicalRepo.upsertManagedUsersFromRemote(
+        mapped,
+        db,
+      );
+      return {
+        ok: true,
+        count: upserted,
+        message: `Loaded ${mapped.length} staff accounts from Cloud Firestore.`,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        count: 0,
+        message:
+          (err as { message?: string })?.message ??
+          'Failed to fetch staff accounts from Firestore.',
+      };
+    }
   },
 
   subscribeToNetworkChanges(

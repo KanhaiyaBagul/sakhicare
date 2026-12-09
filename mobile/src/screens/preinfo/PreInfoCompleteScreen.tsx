@@ -18,14 +18,23 @@ type Props = NativeStackScreenProps<
 
 export const PreInfoCompleteScreen: React.FC<Props> = ({ navigation }) => {
   const { t } = useTranslation();
-  const loginDemoUser = useAppStore((s) => s.loginDemoUser);
+  const activeUser = useAppStore((s) => s.activeUser);
+  const setAuthenticatedUser = useAppStore((s) => s.setAuthenticatedUser);
   const studentDraft = usePreInfoStore((s) => s.studentDraft);
   const commitToSqlite = usePreInfoStore((s) => s.commitToSqlite);
 
   const handleStartTracking = async () => {
-    const identifier = studentDraft?.fullName || 'student@school.in';
-    await commitToSqlite(studentDraft?.studentId || identifier);
-    loginDemoUser(identifier, 'student');
+    const identifier = studentDraft?.fullName || activeUser?.identifier || 'Student';
+    await commitToSqlite(studentDraft?.studentId || activeUser?.uid || identifier);
+    if (!activeUser) {
+      setAuthenticatedUser({
+        uid: studentDraft?.studentId || 'local-student',
+        identifier,
+        role: 'student',
+        status: 'active',
+        schoolId: null,
+      });
+    }
     navigation.reset({
       index: 0,
       routes: [{ name: 'StudentTabs' }],

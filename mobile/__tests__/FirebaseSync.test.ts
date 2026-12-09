@@ -194,4 +194,90 @@ describe('Firebase Auth, Admin Approval Gate & Two-Way Outbox Sync (SYNC-01..02)
     });
     expect(goodLogin.ok).toBe(true);
   });
+
+  it('allows Admin to pull live pending staff from Firestore /users and approve them to Cloud Firestore', async () => {
+    const db = await initDatabase();
+
+    await sessionRepo.saveSession(
+      {
+        uid: 'uid-admin-1',
+        identifier: 'admin@sakhicare.in',
+        role: 'admin',
+        schoolId: 'zp-high-school',
+        status: 'active',
+      },
+      db,
+    );
+
+    mockDocs.set('users/uid-teacher-pending', {
+      uid: 'uid-teacher-pending',
+      email: 'sunita@school.in',
+      fullName: 'Sunita Bhosale',
+      role: 'teacher',
+      status: 'pending',
+      schoolId: null,
+      schoolName: 'Z.P. High School',
+      assignedClasses: [],
+      assignedSchools: [],
+      updatedAt: '2026-12-09T10:00:00.000Z',
+    });
+
+    const fetchRes = await syncService.fetchRemoteUsersForAdmin(db);
+    expect(fetchRes.ok).toBe(true);
+    expect(fetchRes.count).toBe(1);
+
+    const snapshot = await clinicalRepo.loadClinicalSnapshot(db);
+    expect(snapshot.managedUsers).toHaveLength(1);
+    expect(snapshot.managedUsers[0].name).toBe('Sunita Bhosale');
+    expect(snapshot.managedUsers[0].status).toBe('Pending');
+
+    await syncService.pushAdminUserApproval(
+      {
+        ...snapshot.managedUsers[0],
+        status: 'Active',
+        assignment: '8-B, 9-A',
+      },
+      db,
+    );
+
+    const updatedRemote = mockDocs.get('users/uid-teacher-pending');
+    expect(updatedRemote?.status).toBe('active');
+    expect(updatedRemote?.assignedClasses).toEqual(['8-B', '9-A']);
+  });
+
+  it('uploads pending offline staff registration to Firebase Auth and Firestore once back online', async () => {
+    await initDatabase();
+    (NetInfo.fetch as jest.Mock).mockResolvedValueOnce({
+      isConnected: false,
+      isInternetReachable: false,
+    });
+
+    const offlineReg = await authService.registerStaffUser({
+      role: 'teacher',
+      fullName: 'Kavita Deshpande',
+      email: 'kavita@school.in',
+      mobile: '+91 9823012399',
+      staffId: 'T-4001',
+      schoolOrOrg: 'Z.P. High School',
+      password: 'secret123',
+    });
+    expect(offlineReg.ok).toBe(true);
+    expect(await authService.hasPendingOfflineRegistration()).toBe(true);
+
+    // Reconnect online and upload registration
+    (NetInfo.fetch as jest.Mock).mockResolvedValue({
+      isConnected: true,
+      isInternetReachable: true,
+    });
+
+    const uploadRes = await authService.syncPendingOfflineRegistration('secret123');
+    expect(uploadRes.ok).toBe(true);
+    if (!uploadRes.ok) return;
+    expect(uploadRes.source).toBe('firebase');
+    expect(uploadRes.profile.status).toBe('pending');
+    expect(mockDocs.get(`users/${uploadRes.profile.uid}`)?.email).toBe(
+      'kavita@school.in',
+    );
+    expect(await authService.hasPendingOfflineRegistration()).toBe(false);
+  });
 });

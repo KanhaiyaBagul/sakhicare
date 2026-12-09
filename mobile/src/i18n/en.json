@@ -54,8 +54,7 @@
     "newUserPrompt": "New to SakhiCare?",
     "registerLink": "Register",
     "offlineNote": "Works offline. Your last signed-in account can log in without internet.",
-    "validationEmpty": "Enter an email/mobile and password, or choose a demo role below to preview redirection.",
-    "quickRedirectLabel": "Quick demo redirect (no backend):",
+    "validationEmpty": "Enter your email and password to sign in.",
     "roles": {
       "teacher": "Teacher",
       "healthcare_worker": "Health Worker",
@@ -84,7 +83,6 @@
     "continue": "Continue"
   },
   "registration": {
-    "fillDemo": "Fill demo details",
     "validationRequired": "Please complete all required fields to continue.",
     "validationPasswordMismatch": "Password and Confirm password must match.",
     "teacher": {

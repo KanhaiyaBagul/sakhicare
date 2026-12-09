@@ -138,11 +138,40 @@ export const authService = {
     try {
       const auth = getFirebaseAuth();
       const db = getFirebaseDb();
-      const cred = await signInWithEmailAndPassword(
-        auth,
-        cleanId,
-        params.password,
-      );
+      let cred;
+      try {
+        cred = await signInWithEmailAndPassword(
+          auth,
+          cleanId,
+          params.password,
+        );
+      } catch (signInErr) {
+        const errCode = (signInErr as { code?: string })?.code ?? '';
+        const pendingRaw = await settingsRepo.getSetting(
+          'pending_offline_registration',
+        );
+        if (
+          pendingRaw &&
+          (errCode === 'auth/user-not-found' ||
+            errCode === 'auth/invalid-credential')
+        ) {
+          const pending = JSON.parse(pendingRaw) as {
+            email?: string;
+            fullName?: string;
+            mobile?: string;
+            role?: 'teacher' | 'healthcare_worker';
+            staffId?: string;
+            schoolOrOrg?: string;
+          };
+          if (pending.email?.toLowerCase() === cleanId.toLowerCase()) {
+            const pinOk = await sessionRepo.verifySessionPin(params.password);
+            if (pinOk) {
+              return this.syncPendingOfflineRegistration(params.password);
+            }
+          }
+        }
+        throw signInErr;
+      }
       const uid = cred.user.uid;
       const userSnap = await getDoc(doc(db, 'users', uid));
 
@@ -337,6 +366,42 @@ export const authService = {
     const authEmail = `${safeId || 'student'}@student.sakhicare.in`;
     const schoolId = toSchoolId(params.school);
 
+    const net = await NetInfo.fetch();
+    const online = Boolean(net.isConnected && net.isInternetReachable !== false);
+
+    const saveOfflineStudent = async (): Promise<AuthResult> => {
+      const uid = generateUuidV4();
+      const now = nowIsoUtc();
+      const offlineProfile: RemoteUserProfile = {
+        uid,
+        email: authEmail,
+        fullName: params.fullName.trim(),
+        mobile: params.guardianContact.trim(),
+        role: 'student',
+        status: 'active',
+        schoolId,
+        schoolName: params.school.trim(),
+        assignedClasses: [params.classSection.trim()],
+        assignedSchools: [schoolId],
+        studentId: params.studentId.trim(),
+        classSection: params.classSection.trim(),
+        updatedAt: now,
+      };
+      await sessionRepo.saveSession({
+        uid,
+        identifier: offlineProfile.fullName,
+        role: 'student',
+        schoolId,
+        status: 'active',
+        offlinePin: params.password,
+      });
+      return { ok: true, profile: offlineProfile, source: 'offline_cache' };
+    };
+
+    if (!online) {
+      return saveOfflineStudent();
+    }
+
     try {
       const auth = getFirebaseAuth();
       const db = getFirebaseDb();
@@ -371,12 +436,79 @@ export const authService = {
         role: 'student',
         schoolId,
         status: 'active',
+        offlinePin: params.password,
       });
 
       return { ok: true, profile, source: 'firebase' };
     } catch (err) {
+      const code = (err as { code?: string })?.code ?? '';
+      if (code === 'auth/network-request-failed') {
+        return saveOfflineStudent();
+      }
       return { ok: false, error: mapFirebaseAuthError(err) };
     }
+  },
+
+  async hasPendingOfflineRegistration(): Promise<boolean> {
+    await initDatabase();
+    const raw = await settingsRepo.getSetting('pending_offline_registration');
+    return Boolean(raw);
+  },
+
+  /**
+   * Uploads an offline-created Teacher or Healthcare Worker registration
+   * to Firebase Auth & Firestore `/users/{uid}` once internet is available.
+   */
+  async syncPendingOfflineRegistration(password: string): Promise<AuthResult> {
+    await initDatabase();
+    const net = await NetInfo.fetch();
+    const online = Boolean(net.isConnected && net.isInternetReachable !== false);
+    if (!online) {
+      return {
+        ok: false,
+        error: 'Still offline. Connect to Wi-Fi or mobile data to upload your registration.',
+      };
+    }
+
+    const raw = await settingsRepo.getSetting('pending_offline_registration');
+    if (!raw) {
+      return {
+        ok: false,
+        error: 'No pending offline registration found on this device.',
+      };
+    }
+
+    const pending = JSON.parse(raw) as {
+      email: string;
+      fullName: string;
+      mobile: string;
+      role: 'teacher' | 'healthcare_worker';
+      staffId: string;
+      schoolOrOrg: string;
+    };
+
+    const pinOk = await sessionRepo.verifySessionPin(password);
+    if (!pinOk) {
+      return {
+        ok: false,
+        error: 'Incorrect password. Enter the password you used when registering offline.',
+      };
+    }
+
+    const res = await this.registerStaffUser({
+      role: pending.role,
+      fullName: pending.fullName,
+      email: pending.email,
+      mobile: pending.mobile,
+      staffId: pending.staffId,
+      schoolOrOrg: pending.schoolOrOrg,
+      password,
+    });
+
+    if (res.ok && res.source === 'firebase') {
+      await settingsRepo.setSetting('pending_offline_registration', '');
+    }
+    return res;
   },
 
   async refreshApprovalStatus(uid: string): Promise<AuthResult> {

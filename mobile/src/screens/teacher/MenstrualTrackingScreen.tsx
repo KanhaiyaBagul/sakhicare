@@ -23,54 +23,50 @@ const WEEK_BARS = [
 export const MenstrualTrackingScreen: React.FC<Props> = ({ navigation }) => {
   const students = useClinicalStore((s) => s.students);
   const recent = students.slice(0, 4);
+  const irregularCount = students.filter((s) => s.irregularPeriods).length;
+  const heavyCount = students.filter((s) => s.flow === 'Heavy').length;
 
   return (
     <BerryHeaderLayout
       title="Menstrual Tracking"
-      subtitle="Class 8-B overview"
+      subtitle={`${students.length} recorded students`}
       onBack={() => navigation.goBack()}
     >
-      <View style={styles.chartCard}>
-        <Text style={styles.cardTitle}>Cycle regularity</Text>
-        <View style={styles.barsRow}>
-          {WEEK_BARS.map((bar, idx) => (
-            <View key={idx} style={styles.barCol}>
-              <View style={styles.barTrack}>
-                <View style={[styles.barFill, { height: bar.height }]} />
-              </View>
-              <Text style={styles.dayLabel}>{bar.day}</Text>
-            </View>
-          ))}
-        </View>
-      </View>
-
       <View style={styles.statsRow}>
-        <StatTile value={14} label="Irregular periods" tone="medium" />
-        <StatTile value={9} label="Heavy flow" tone="high" />
+        <StatTile value={irregularCount} label="Irregular periods" tone="medium" />
+        <StatTile value={heavyCount} label="Heavy flow" tone="high" />
       </View>
 
       <Text style={styles.sectionTitle}>Recent entries</Text>
       <View style={styles.list}>
-        {recent.map((s) => (
-          <Pressable
-            key={s.id}
-            style={styles.entryCard}
-            onPress={() =>
-              navigation.navigate('StudentHealthRecord', { studentId: s.id })
-            }
-          >
-            <View style={styles.avatar}>
-              <Text style={styles.avatarText}>{s.name[0]}</Text>
-            </View>
-            <View style={styles.flex}>
-              <Text style={styles.entryName}>{s.name}</Text>
-              <Text style={styles.entrySub}>
-                Period started {s.lastPeriodDate}
-              </Text>
-            </View>
-            <RiskBadge level={s.riskLevel} />
-          </Pressable>
-        ))}
+        {recent.length === 0 ? (
+          <View style={styles.entryCard}>
+            <Text style={styles.entrySub}>
+              No menstrual tracking entries yet.
+            </Text>
+          </View>
+        ) : (
+          recent.map((s) => (
+            <Pressable
+              key={s.id}
+              style={styles.entryCard}
+              onPress={() =>
+                navigation.navigate('StudentHealthRecord', { studentId: s.id })
+              }
+            >
+              <View style={styles.avatar}>
+                <Text style={styles.avatarText}>{(s.name[0] ?? 'S').toUpperCase()}</Text>
+              </View>
+              <View style={styles.flex}>
+                <Text style={styles.entryName}>{s.name}</Text>
+                <Text style={styles.entrySub}>
+                  Period started {s.lastPeriodDate}
+                </Text>
+              </View>
+              <RiskBadge level={s.riskLevel} />
+            </Pressable>
+          ))
+        )}
       </View>
     </BerryHeaderLayout>
   );

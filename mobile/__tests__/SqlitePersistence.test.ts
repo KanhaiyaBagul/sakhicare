@@ -146,12 +146,12 @@ describe('SQLite Schema, Repositories & Store Persistence (01-02-PLAN)', () => {
     expect(await settingsRepo.isOnboardingCompleted(db)).toBe(true);
   });
 
-  it('useClinicalStore hydrates seeded SQLite data, persists new student+screening, and syncs outbox', async () => {
+  it('useClinicalStore hydrates empty SQLite cleanly, persists new student+screening, and syncs outbox', async () => {
     const db = await initDatabase();
 
     await useClinicalStore.getState().hydrateFromDb();
     const initialCount = useClinicalStore.getState().students.length;
-    expect(initialCount).toBeGreaterThanOrEqual(9);
+    expect(initialCount).toBe(0);
 
     useClinicalStore.getState().updateWizardDraft({
       name: 'Meghna Shinde',

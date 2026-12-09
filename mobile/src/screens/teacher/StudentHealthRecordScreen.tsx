@@ -22,6 +22,24 @@ export const StudentHealthRecordScreen: React.FC<Props> = ({
 
   const student =
     students.find((s) => s.id === route.params.studentId) ?? students[0];
+
+  if (!student) {
+    return (
+      <BerryHeaderLayout
+        title="Health Record"
+        subtitle="No student selected"
+        onBack={() => navigation.goBack()}
+      >
+        <View style={styles.detailCard}>
+          <Text style={styles.sectionLabel}>No student record found</Text>
+          <Text style={styles.sectionValue}>
+            Add or sync a student first to view their health record.
+          </Text>
+        </View>
+      </BerryHeaderLayout>
+    );
+  }
+
   const initials = student.name
     .split(' ')
     .map((p) => p[0])

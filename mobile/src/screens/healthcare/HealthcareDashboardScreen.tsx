@@ -9,23 +9,30 @@ import { colors, radii, spacing } from '../../theme/tokens';
 import { OfflineTopBar } from '../../components/OfflineTopBar';
 import { StatTile } from '../../components/StatTile';
 import { PrimaryButton } from '../../components/PrimaryButton';
+import { useAppStore } from '../../store/useAppStore';
 import { useClinicalStore } from '../../store/useClinicalStore';
 
 export const HealthcareDashboardScreen: React.FC = () => {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const activeUser = useAppStore((s) => s.activeUser);
+  const students = useClinicalStore((s) => s.students);
   const assignedSchools = useClinicalStore((s) => s.assignedSchools);
   const followUps = useClinicalStore((s) => s.followUps);
 
-  const pendingCount =
-    5 + followUps.filter((f) => f.status !== 'Completed').length;
+  const highRiskCount = students.filter((s) => s.riskLevel === 'High').length;
+  const medRiskCount = students.filter((s) => s.riskLevel === 'Medium').length;
+  const pendingCount = followUps.filter((f) => f.status !== 'Completed').length;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <View style={styles.berryHeader}>
         <OfflineTopBar variant="berry" />
         <Text style={styles.title}>Healthcare Dashboard</Text>
-        <Text style={styles.subtitle}>Sub-centre PHC Karjat | 4 schools</Text>
+        <Text style={styles.subtitle}>
+          {activeUser?.identifier ?? 'Healthcare Worker'} |{' '}
+          {assignedSchools.length} schools
+        </Text>
       </View>
 
       <ScrollView
@@ -35,12 +42,12 @@ export const HealthcareDashboardScreen: React.FC = () => {
       >
         <View style={styles.kpiRow}>
           <StatTile
-            value={13}
+            value={highRiskCount}
             label="High risk"
             tone="high"
             onPress={() => navigation.navigate('HighRiskStudents')}
           />
-          <StatTile value={24} label="Medium risk" tone="medium" />
+          <StatTile value={medRiskCount} label="Medium risk" tone="medium" />
         </View>
 
         <View style={styles.kpiRow}>
@@ -50,30 +57,38 @@ export const HealthcareDashboardScreen: React.FC = () => {
             tone="berry"
             onPress={() => navigation.navigate('FollowUpManagement')}
           />
-          <StatTile value={4} label="Schools assigned" />
+          <StatTile value={assignedSchools.length} label="Schools assigned" />
         </View>
 
         <Text style={styles.sectionTitle}>Assigned schools</Text>
         <View style={styles.schoolsList}>
-          {assignedSchools.map((school) => (
-            <Pressable
-              key={school.id}
-              style={styles.schoolCard}
-              onPress={() =>
-                navigation.navigate('ManageStudents', {
-                  schoolFilter: school.name,
-                })
-              }
-            >
-              <View style={styles.flex}>
-                <Text style={styles.schoolName}>{school.name}</Text>
-                <Text style={styles.schoolMeta}>
-                  {school.studentCount} students
-                </Text>
-              </View>
-              <ChevronRight size={18} color={colors.textSecondary} />
-            </Pressable>
-          ))}
+          {assignedSchools.length === 0 ? (
+            <View style={styles.schoolCard}>
+              <Text style={styles.schoolMeta}>
+                No synced school records yet. Sync online once approved.
+              </Text>
+            </View>
+          ) : (
+            assignedSchools.map((school) => (
+              <Pressable
+                key={school.id}
+                style={styles.schoolCard}
+                onPress={() =>
+                  navigation.navigate('ManageStudents', {
+                    schoolFilter: school.name,
+                  })
+                }
+              >
+                <View style={styles.flex}>
+                  <Text style={styles.schoolName}>{school.name}</Text>
+                  <Text style={styles.schoolMeta}>
+                    {school.studentCount} students
+                  </Text>
+                </View>
+                <ChevronRight size={18} color={colors.textSecondary} />
+              </Pressable>
+            ))
+          )}
         </View>
 
         <PrimaryButton

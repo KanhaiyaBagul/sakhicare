@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Clock, ShieldAlert } from 'lucide-react-native';
 import type { RootStackParamList } from '../types/navigation';
 import { colors, radii, spacing } from '../theme/tokens';
 import { BerryHeaderLayout } from '../components/BerryHeaderLayout';
+import { FormInput } from '../components/FormInput';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { authService } from '../services/authService';
 import { useAppStore } from '../store/useAppStore';
@@ -15,19 +16,65 @@ export const PendingApprovalScreen: React.FC<Props> = ({
   navigation,
   route,
 }) => {
-  const { uid, email, role, offlineCreated } = route.params;
+  const { uid: initialUid, email, role, offlineCreated } = route.params;
   const setAuthenticatedUser = useAppStore((s) => s.setAuthenticatedUser);
-  const logoutDemoUser = useAppStore((s) => s.logoutDemoUser);
+  const logoutUser = useAppStore((s) => s.logoutUser);
+
+  const [currentUid, setCurrentUid] = useState(initialUid);
+  const [needsCloudUpload, setNeedsCloudUpload] = useState(
+    Boolean(offlineCreated),
+  );
+  const [syncPassword, setSyncPassword] = useState('');
   const [checking, setChecking] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    void authService.hasPendingOfflineRegistration().then((hasPending) => {
+      if (hasPending) {
+        setNeedsCloudUpload(true);
+      }
+    });
+  }, []);
 
   const targetTabs =
     role === 'healthcare_worker' ? 'HealthcareTabs' : 'TeacherTabs';
 
+  const handleUploadOfflineRegistration = async () => {
+    if (!syncPassword.trim()) {
+      setStatusMessage(
+        'Enter the password you used during registration to upload your account to Firebase.',
+      );
+      return;
+    }
+    setChecking(true);
+    setStatusMessage(null);
+    const res = await authService.syncPendingOfflineRegistration(syncPassword);
+    setChecking(false);
+
+    if (!res.ok) {
+      setStatusMessage(res.error);
+      return;
+    }
+
+    setCurrentUid(res.profile.uid);
+    setNeedsCloudUpload(res.source === 'offline_cache');
+    setAuthenticatedUser({
+      uid: res.profile.uid,
+      identifier: res.profile.email,
+      role: res.profile.role,
+      status: res.profile.status,
+      schoolId: res.profile.schoolId,
+    });
+    setSyncPassword('');
+    setStatusMessage(
+      'Uploaded to Firebase. Your Admin can now approve your account in User Management.',
+    );
+  };
+
   const handleCheckStatus = async () => {
     setChecking(true);
     setStatusMessage(null);
-    const res = await authService.refreshApprovalStatus(uid);
+    const res = await authService.refreshApprovalStatus(currentUid);
     setChecking(false);
 
     if (!res.ok) {
@@ -60,23 +107,9 @@ export const PendingApprovalScreen: React.FC<Props> = ({
     );
   };
 
-  const handleDemoPreview = () => {
-    setAuthenticatedUser({
-      uid,
-      identifier: email,
-      role,
-      status: 'active',
-      schoolId: 'zp-high-school',
-    });
-    navigation.reset({
-      index: 0,
-      routes: [{ name: targetTabs }],
-    });
-  };
-
   const handleLogout = async () => {
     await authService.logout();
-    logoutDemoUser();
+    logoutUser();
     navigation.reset({
       index: 0,
       routes: [{ name: 'Welcome' }],
@@ -90,18 +123,21 @@ export const PendingApprovalScreen: React.FC<Props> = ({
       onBack={() => void handleLogout()}
       footer={
         <View style={styles.footer}>
-          <PrimaryButton
-            testID="pending-check-status-btn"
-            label={checking ? 'Checking status...' : 'Refresh approval status'}
-            disabled={checking}
-            onPress={() => void handleCheckStatus()}
-          />
-          <PrimaryButton
-            testID="pending-demo-preview-btn"
-            label="Preview Offline Demo Dashboard"
-            variant="outlined"
-            onPress={handleDemoPreview}
-          />
+          {needsCloudUpload ? (
+            <PrimaryButton
+              testID="pending-upload-reg-btn"
+              label={checking ? 'Uploading...' : 'Upload registration to Firebase'}
+              disabled={checking}
+              onPress={() => void handleUploadOfflineRegistration()}
+            />
+          ) : (
+            <PrimaryButton
+              testID="pending-check-status-btn"
+              label={checking ? 'Checking status...' : 'Refresh approval status'}
+              disabled={checking}
+              onPress={() => void handleCheckStatus()}
+            />
+          )}
           <PrimaryButton
             testID="pending-logout-btn"
             label="Logout"
@@ -117,22 +153,34 @@ export const PendingApprovalScreen: React.FC<Props> = ({
         </View>
         <View style={styles.badge}>
           <Text style={styles.badgeText}>
-            {offlineCreated
+            {needsCloudUpload
               ? 'Saved Offline • Firebase Sync Pending'
               : 'Status: Pending Verification'}
           </Text>
         </View>
         <Text style={styles.heading}>
-          {offlineCreated
+          {needsCloudUpload
             ? 'Registered offline on this device'
             : 'Administrator approval required'}
         </Text>
         <Text style={styles.body}>
-          {offlineCreated
-            ? `Your ${role === 'healthcare_worker' ? 'Healthcare Worker' : 'Teacher'} registration was saved locally in SQLite because internet is unavailable. You can preview the offline dashboard now, and register/sign in online when connected so an Admin can activate cloud sync.`
+          {needsCloudUpload
+            ? `Your ${role === 'healthcare_worker' ? 'Healthcare Worker' : 'Teacher'} registration is saved locally in encrypted SQLite. Connect to the internet and upload it to Firebase so an Administrator can review and activate your account.`
             : `Your ${role === 'healthcare_worker' ? 'Healthcare Worker' : 'Teacher'} account has been created in Firebase with status pending. An Admin must activate your profile and assign your school/classes before cloud sync and school records unlock.`}
         </Text>
       </View>
+
+      {needsCloudUpload ? (
+        <FormInput
+          testID="pending-sync-password-input"
+          label="Confirm registration password to upload"
+          value={syncPassword}
+          onChangeText={setSyncPassword}
+          placeholder="••••••••"
+          secureTextEntry
+          autoCapitalize="none"
+        />
+      ) : null}
 
       <View style={styles.gateNotice}>
         <ShieldAlert size={18} color={colors.primaryDark} />
@@ -191,10 +239,6 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     color: colors.textSecondary,
     textAlign: 'center',
-  },
-  bold: {
-    fontWeight: '800',
-    color: colors.textPrimary,
   },
   gateNotice: {
     flexDirection: 'row',

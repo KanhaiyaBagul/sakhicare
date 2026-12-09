@@ -16,14 +16,29 @@ import { colors, radii, spacing } from '../../theme/tokens';
 import { OfflineTopBar } from '../../components/OfflineTopBar';
 import { RiskBadge } from '../../components/RiskBadge';
 import { PrimaryButton } from '../../components/PrimaryButton';
+import { useAppStore } from '../../store/useAppStore';
+import { useClinicalStore } from '../../store/useClinicalStore';
 import { usePreInfoStore } from '../../store/usePreInfoStore';
 
 export const StudentDashboardScreen: React.FC = () => {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const activeUser = useAppStore((s) => s.activeUser);
   const studentDraft = usePreInfoStore((s) => s.studentDraft);
+  const students = useClinicalStore((s) => s.students);
+
+  const matchedStudent = students.find(
+    (s) =>
+      (studentDraft?.studentId && s.externalId === studentDraft.studentId) ||
+      (activeUser?.identifier &&
+        s.name.toLowerCase() === activeUser.identifier.toLowerCase()),
+  );
+
   const firstName =
-    studentDraft?.fullName.split(' ')[0] || 'Ananya';
+    studentDraft?.fullName.split(' ')[0] ||
+    activeUser?.identifier.split(/[\s@]/)[0] ||
+    'Student';
+  const latestRisk = matchedStudent?.riskLevel ?? 'Low';
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
@@ -54,10 +69,18 @@ export const StudentDashboardScreen: React.FC = () => {
           onPress={() => navigation.navigate('MyRiskAssessment')}
         >
           <Text style={styles.cardLabel}>Latest screening</Text>
-          <View style={styles.summaryRow}>
-            <RiskBadge level="Medium" suffix=" Risk" />
-            <Text style={styles.dateText}>Screened on 05 Dec 2026</Text>
-          </View>
+          {matchedStudent ? (
+            <View style={styles.summaryRow}>
+              <RiskBadge level={matchedStudent.riskLevel} suffix=" Risk" />
+              <Text style={styles.dateText}>
+                Screened on {matchedStudent.screenedOn}
+              </Text>
+            </View>
+          ) : (
+            <Text style={styles.dateText}>
+              No screening recorded yet. Menstrual baseline saved locally.
+            </Text>
+          )}
         </Pressable>
 
         <View style={styles.grid}>
@@ -80,7 +103,7 @@ export const StudentDashboardScreen: React.FC = () => {
           <Pressable
             style={styles.tile}
             onPress={() =>
-              navigation.navigate('Recommendations', { riskLevel: 'Medium' })
+              navigation.navigate('Recommendations', { riskLevel: latestRisk })
             }
           >
             <Sparkles size={20} color={colors.primary} />

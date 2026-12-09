@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -15,21 +15,46 @@ import type { RootStackParamList } from '../../types/navigation';
 import { colors, radii, spacing } from '../../theme/tokens';
 import { OfflineTopBar } from '../../components/OfflineTopBar';
 import { StatTile } from '../../components/StatTile';
+import { useAppStore } from '../../store/useAppStore';
 import { useClinicalStore } from '../../store/useClinicalStore';
 
 export const AdminDashboardScreen: React.FC = () => {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const activeUser = useAppStore((s) => s.activeUser);
   const managedUsers = useClinicalStore((s) => s.managedUsers);
-  const pendingApprovals =
-    3 + managedUsers.filter((u) => u.status === 'Pending').length;
+  const students = useClinicalStore((s) => s.students);
+  const syncManagedUsersFromCloud = useClinicalStore(
+    (s) => s.syncManagedUsersFromCloud,
+  );
+
+  useEffect(() => {
+    if (activeUser?.role === 'admin' && activeUser.status === 'active') {
+      void syncManagedUsersFromCloud();
+    }
+  }, [activeUser?.role, activeUser?.status, syncManagedUsersFromCloud]);
+
+  const teachersCount = managedUsers.filter(
+    (u) => u.role === 'Teacher',
+  ).length;
+  const hcwCount = managedUsers.filter(
+    (u) => u.role === 'Healthcare Worker',
+  ).length;
+  const schoolsCount = new Set(
+    students.map((s) => s.school).filter(Boolean),
+  ).size;
+  const pendingApprovals = managedUsers.filter(
+    (u) => u.status === 'Pending',
+  ).length;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <View style={styles.berryHeader}>
         <OfflineTopBar variant="berry" />
         <Text style={styles.title}>Admin Dashboard</Text>
-        <Text style={styles.subtitle}>System overview</Text>
+        <Text style={styles.subtitle}>
+          {activeUser?.identifier ?? 'System overview'}
+        </Text>
       </View>
 
       <ScrollView
@@ -38,12 +63,12 @@ export const AdminDashboardScreen: React.FC = () => {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.kpiRow}>
-          <StatTile value={42} label="Teachers" />
-          <StatTile value={11} label="Health workers" tone="berry" />
+          <StatTile value={teachersCount} label="Teachers" />
+          <StatTile value={hcwCount} label="Health workers" tone="berry" />
         </View>
 
         <View style={styles.kpiRow}>
-          <StatTile value={9} label="Schools" />
+          <StatTile value={schoolsCount} label="Schools" />
           <StatTile
             value={pendingApprovals}
             label="Pending approvals"
@@ -120,7 +145,6 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xl,
     borderBottomLeftRadius: radii.xl + 4,
     borderBottomRightRadius: radii.xl + 4,
-    gap: 4,
   },
   title: {
     fontSize: 22,
@@ -130,6 +154,7 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 13,
     color: colors.textOnPrimaryMuted,
+    marginTop: 2,
   },
   body: {
     flex: 1,
@@ -137,8 +162,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: spacing.xl,
-    gap: spacing.md + 2,
-    paddingBottom: spacing.xxl,
+    gap: spacing.lg,
   },
   kpiRow: {
     flexDirection: 'row',
@@ -148,7 +172,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '800',
     color: colors.textPrimary,
-    marginTop: spacing.xs,
   },
   modulesGrid: {
     flexDirection: 'row',
@@ -165,7 +188,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   moduleLabel: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '700',
     color: colors.textPrimary,
   },

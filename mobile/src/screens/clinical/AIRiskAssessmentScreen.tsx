@@ -19,6 +19,23 @@ export const AIRiskAssessmentScreen: React.FC<Props> = ({
   const student =
     students.find((s) => s.id === route.params.studentId) ?? students[0];
 
+  if (!student) {
+    return (
+      <BerryHeaderLayout
+        title="Anemia Risk Assessment"
+        subtitle="No student selected"
+        onBack={() => navigation.goBack()}
+      >
+        <View style={styles.resultCard}>
+          <Text style={styles.resultLabel}>No screening record yet</Text>
+          <Text style={styles.disclaimerText}>
+            Add and screen a student first to view their risk assessment.
+          </Text>
+        </View>
+      </BerryHeaderLayout>
+    );
+  }
+
   return (
     <BerryHeaderLayout
       title="Anemia Risk Assessment"

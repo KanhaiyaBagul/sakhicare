@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -8,19 +8,42 @@ import { BerryHeaderLayout } from '../../components/BerryHeaderLayout';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { useClinicalStore } from '../../store/useClinicalStore';
 
-const CLASS_BREAKDOWN = [
-  { label: '8-B', count: 40, pct: 100 },
-  { label: '9-A', count: 30, pct: 75 },
-  { label: '8-A', count: 20, pct: 50 },
-  { label: '9-C', count: 12, pct: 30 },
-] as const;
-
 export const HealthAnalyticsScreen: React.FC = () => {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const students = useClinicalStore((s) => s.students);
   const generateReportForStudent = useClinicalStore(
     (s) => s.generateReportForStudent,
   );
+
+  const { lowPct, medPct, highPct, classRows } = useMemo(() => {
+    const total = students.length;
+    if (total === 0) {
+      return { lowPct: 0, medPct: 0, highPct: 0, classRows: [] };
+    }
+    const low = students.filter((s) => s.riskLevel === 'Low').length;
+    const med = students.filter((s) => s.riskLevel === 'Medium').length;
+    const high = students.filter((s) => s.riskLevel === 'High').length;
+
+    const classMap = new Map<string, number>();
+    for (const st of students) {
+      const key = st.classSection || 'Unassigned';
+      classMap.set(key, (classMap.get(key) ?? 0) + 1);
+    }
+    const maxCount = Math.max(1, ...classMap.values());
+    const rows = Array.from(classMap.entries()).map(([label, count]) => ({
+      label,
+      count,
+      pct: Math.round((count / maxCount) * 100),
+    }));
+
+    return {
+      lowPct: Math.round((low / total) * 1000) / 10,
+      medPct: Math.round((med / total) * 1000) / 10,
+      highPct: Math.round((high / total) * 1000) / 10,
+      classRows: rows,
+    };
+  }, [students]);
 
   const handleExport = () => {
     generateReportForStudent(undefined);
@@ -30,7 +53,7 @@ export const HealthAnalyticsScreen: React.FC = () => {
   return (
     <BerryHeaderLayout
       title="Health Analytics"
-      subtitle="All assigned schools"
+      subtitle={`${students.length} screened records`}
       onBack={() => navigation.goBack()}
       footer={
         <PrimaryButton
@@ -43,37 +66,43 @@ export const HealthAnalyticsScreen: React.FC = () => {
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Risk distribution</Text>
         <View style={styles.distBar}>
-          <View style={[styles.segLow, { flex: 62.2 }]} />
-          <View style={[styles.segMed, { flex: 24.5 }]} />
-          <View style={[styles.segHigh, { flex: 13.3 }]} />
+          <View style={[styles.segLow, { flex: Math.max(lowPct, 0.01) }]} />
+          <View style={[styles.segMed, { flex: Math.max(medPct, 0.01) }]} />
+          <View style={[styles.segHigh, { flex: Math.max(highPct, 0.01) }]} />
         </View>
         <View style={styles.legendRow}>
           <View style={styles.legendItem}>
             <View style={[styles.dot, { backgroundColor: colors.success }]} />
-            <Text style={styles.legendText}>Low 62.2%</Text>
+            <Text style={styles.legendText}>Low {lowPct}%</Text>
           </View>
           <View style={styles.legendItem}>
             <View style={[styles.dot, { backgroundColor: colors.warning }]} />
-            <Text style={styles.legendText}>Medium 24.5%</Text>
+            <Text style={styles.legendText}>Medium {medPct}%</Text>
           </View>
           <View style={styles.legendItem}>
             <View style={[styles.dot, { backgroundColor: colors.danger }]} />
-            <Text style={styles.legendText}>High 13.3%</Text>
+            <Text style={styles.legendText}>High {highPct}%</Text>
           </View>
         </View>
       </View>
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>By class</Text>
-        {CLASS_BREAKDOWN.map((row) => (
-          <View key={row.label} style={styles.classRow}>
-            <Text style={styles.classLabel}>{row.label}</Text>
-            <View style={styles.barTrack}>
-              <View style={[styles.barFill, { width: `${row.pct}%` }]} />
+        {classRows.length === 0 ? (
+          <Text style={styles.emptyText}>
+            No screened students synced yet.
+          </Text>
+        ) : (
+          classRows.map((row) => (
+            <View key={row.label} style={styles.classRow}>
+              <Text style={styles.classLabel}>{row.label}</Text>
+              <View style={styles.barTrack}>
+                <View style={[styles.barFill, { width: `${row.pct}%` }]} />
+              </View>
+              <Text style={styles.classCount}>{row.count}</Text>
             </View>
-            <Text style={styles.classCount}>{row.count}</Text>
-          </View>
-        ))}
+          ))
+        )}
       </View>
     </BerryHeaderLayout>
   );
@@ -92,6 +121,10 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '800',
     color: colors.textPrimary,
+  },
+  emptyText: {
+    fontSize: 13,
+    color: colors.textSecondary,
   },
   distBar: {
     height: 16,
@@ -130,7 +163,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   classLabel: {
-    width: 34,
+    width: 52,
     fontSize: 13,
     fontWeight: '700',
     color: colors.textPrimary,

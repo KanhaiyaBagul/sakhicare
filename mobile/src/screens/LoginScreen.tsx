@@ -24,28 +24,20 @@ import { useClinicalStore } from '../store/useClinicalStore';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Login'>;
 
-const DEMO_ROLES: UserRole[] = [
-  'teacher',
-  'healthcare_worker',
-  'student',
-  'admin',
-];
-
-function inferRoleFromIdentifier(identifier: string): UserRole {
-  const lower = identifier.toLowerCase();
-  if (lower.includes('health') || lower.includes('phc') || lower.includes('asha')) {
-    return 'healthcare_worker';
-  }
-  if (lower.includes('student')) return 'student';
-  if (lower.includes('admin')) return 'admin';
-  return 'teacher';
-}
+const ROUTE_MAP: Record<
+  UserRole,
+  'TeacherTabs' | 'HealthcareTabs' | 'StudentTabs' | 'AdminTabs'
+> = {
+  teacher: 'TeacherTabs',
+  healthcare_worker: 'HealthcareTabs',
+  student: 'StudentTabs',
+  admin: 'AdminTabs',
+};
 
 export const LoginScreen: React.FC<Props> = ({ navigation }) => {
   const { t } = useTranslation();
   const isOffline = useAppStore((s) => s.isOffline);
   const setAuthenticatedUser = useAppStore((s) => s.setAuthenticatedUser);
-  const loginDemoUser = useAppStore((s) => s.loginDemoUser);
   const hydrateFromDb = useClinicalStore((s) => s.hydrateFromDb);
 
   const [identifier, setIdentifier] = useState('');
@@ -54,25 +46,6 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
   const [showForgotNotice, setShowForgotNotice] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  const routeMap: Record<
-    UserRole,
-    'TeacherTabs' | 'HealthcareTabs' | 'StudentTabs' | 'AdminTabs'
-  > = {
-    teacher: 'TeacherTabs',
-    healthcare_worker: 'HealthcareTabs',
-    student: 'StudentTabs',
-    admin: 'AdminTabs',
-  };
-
-  const redirectToRoleHome = (role: UserRole, idOverride?: string) => {
-    const resolvedId = (idOverride ?? identifier).trim() || `${role}@school.in`;
-    loginDemoUser(resolvedId, role);
-    navigation.reset({
-      index: 0,
-      routes: [{ name: routeMap[role] }],
-    });
-  };
 
   const handleLogin = async () => {
     if (!identifier.trim() || !password.trim()) {
@@ -116,6 +89,7 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
               uid: profile.uid,
               email: profile.email,
               role: profile.role,
+              offlineCreated: res.source === 'offline_cache',
             },
           },
         ],
@@ -131,7 +105,7 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
 
     navigation.reset({
       index: 0,
-      routes: [{ name: routeMap[profile.role] }],
+      routes: [{ name: ROUTE_MAP[profile.role] }],
     });
   };
 
@@ -249,27 +223,6 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
             <View style={styles.offlineBanner}>
               <WifiOff size={16} color={colors.primaryDark} />
               <Text style={styles.offlineBannerText}>{t('login.offlineNote')}</Text>
-            </View>
-
-            <View style={styles.demoBox}>
-              <Text style={styles.demoLabel}>{t('login.quickRedirectLabel')}</Text>
-              <View style={styles.demoChips}>
-                {DEMO_ROLES.map((role) => (
-                  <Pressable
-                    key={role}
-                    testID={`demo-login-${role}`}
-                    onPress={() => redirectToRoleHome(role)}
-                    style={({ pressed }) => [
-                      styles.demoChip,
-                      pressed && { opacity: 0.78 },
-                    ]}
-                  >
-                    <Text style={styles.demoChipText}>
-                      {t(`login.roles.${role}`)}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
             </View>
           </View>
         </ScrollView>
@@ -421,32 +374,5 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
     color: colors.textSecondary,
-  },
-  demoBox: {
-    gap: spacing.sm,
-    paddingTop: spacing.xs,
-  },
-  demoLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.textSecondary,
-  },
-  demoChips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  demoChip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 3,
-    borderRadius: radii.pill,
-    backgroundColor: colors.surfaceBadge,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-  },
-  demoChipText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.primaryDark,
   },
 });

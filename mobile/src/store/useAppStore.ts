@@ -7,7 +7,6 @@ import type {
 import { initDatabase } from '../db/database';
 import { settingsRepo } from '../db/repositories/settingsRepo';
 import { sessionRepo } from '../db/repositories/sessionRepo';
-import { generateUuidV4 } from '../db/types';
 
 export interface ActiveUserSession {
   uid: string;
@@ -30,8 +29,7 @@ interface AppState {
   setIsOffline: (offline: boolean) => void;
   setSelectedRegisterRole: (role: RegisterableRole) => void;
   setAuthenticatedUser: (user: ActiveUserSession) => void;
-  loginDemoUser: (identifier: string, role: UserRole) => void;
-  logoutDemoUser: () => void;
+  logoutUser: () => void;
 }
 
 export const useAppStore = create<AppState>((set) => ({
@@ -88,32 +86,7 @@ export const useAppStore = create<AppState>((set) => ({
 
   setAuthenticatedUser: (user) => set({ activeUser: user }),
 
-  loginDemoUser: (identifier, role) => {
-    const cleanId = identifier.trim() || 'name@school.in';
-    const uid = generateUuidV4();
-    set({
-      activeUser: {
-        uid,
-        identifier: cleanId,
-        role,
-        status: 'active',
-        schoolId: 'zp-high-school',
-      },
-    });
-    void initDatabase()
-      .then(() =>
-        sessionRepo.saveSession({
-          uid,
-          identifier: cleanId,
-          role,
-          schoolId: 'zp-high-school',
-          status: 'active',
-        }),
-      )
-      .catch(() => undefined);
-  },
-
-  logoutDemoUser: () => {
+  logoutUser: () => {
     set({ activeUser: null });
     void initDatabase()
       .then(() => sessionRepo.clearSession())
